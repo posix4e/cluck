@@ -3,10 +3,12 @@
 # the x64 Linux release of Lean's compiled Init and Std. No EFI SDK is needed.
 set -euo pipefail
 profile="${1:-tdx}"
+require_cvm=0
 case "$profile" in
   tdx) require_tdx=1 ;;
+  cvm|azure) require_tdx=0; require_cvm=1 ;;
   dev) require_tdx=0 ;;
-  *) echo "usage: scripts/build-efi [tdx|dev] [executable]" >&2; exit 2 ;;
+  *) echo "usage: scripts/build-efi [tdx|cvm|azure|dev] [executable]" >&2; exit 2 ;;
 esac
 name="${2:-tdx-os}"
 os="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,8 +49,9 @@ for src in "$os"/rt/*.c "$objects"/printed/*.c; do
 done
 compile "$os/rt/bare/libc.c" -fno-builtin -Wall -Wextra -Werror
 compile "$os/rt/bare/platform.c" -Wall -Wextra -Werror
-compile "$os/boot/efi/platform.c" -DREQUIRE_TDX="$require_tdx" -Wall -Wextra -Werror
+compile "$os/boot/efi/platform.c" -DREQUIRE_TDX="$require_tdx" -DREQUIRE_CVM="$require_cvm" -Wall -Wextra -Werror
 compile "$os/boot/efi/hw.c" -Wall -Wextra -Werror
+compile "$os/boot/efi/hv.c" -Wall -Wextra -Werror
 # C from Lake's actual dependency closure, never its hosted platform objects.
 while IFS= read -r arg; do
   arg="${arg#\"}"; arg="${arg%\"}"

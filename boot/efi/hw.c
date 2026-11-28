@@ -34,6 +34,7 @@ static PciIo *device;
 static uint64_t window_size[6];
 static uint64_t window_start[6];
 static uint8_t *arena;
+static size_t arena_size;
 static size_t arena_used;
 
 static void find(void) {
@@ -101,6 +102,7 @@ uint8_t silo_hw_claim(size_t index) {
         address != (uint64_t)(uintptr_t)host) return 0;
     memset(host, 0, BOOT_DEVICE_BYTES);
     arena = host;
+    arena_size = BOOT_DEVICE_BYTES;
     arena_used = 0;
     device = pci;
     found[index] = NULL;
@@ -145,7 +147,7 @@ lean_obj_res silo_hw_write32(uint64_t address, uint32_t value) { return silo_hw_
 
 uint64_t silo_hw_alloc(size_t size) {
     size_t rounded = (size + 4095) & ~(size_t)4095;
-    if (!arena || size == 0 || rounded < size || rounded > BOOT_DEVICE_BYTES - arena_used) return 0;
+    if (!arena || size == 0 || rounded < size || rounded > arena_size - arena_used) return 0;
     uint8_t *block = arena + arena_used;
     arena_used += rounded;
     return (uint64_t)(uintptr_t)block;
@@ -252,7 +254,9 @@ uint32_t silo_hw_load32(uint64_t address) {
 // a queue's table, say, which the other side must not see half written.
 lean_obj_res silo_hw_store32(uint64_t address, uint32_t value) {
     if (address & 3) rt_stop("a driver reached for four bytes of device memory at an address not a multiple of four");
+    __sync_synchronize();
     *(volatile uint32_t *)device_memory(address, 4) = value;
+    __sync_synchronize();
     return lean_box(0);
 }
 
@@ -272,4 +276,11 @@ uint64_t silo_hw_ticks(void) {
 lean_obj_res silo_hw_pause(void) {
     __asm__ volatile("pause");
     return lean_box(0);
+}
+
+void silo_hw_set_arena(void *base, size_t size) {
+    if (arena || !base || size < 4096) return;
+    arena = (uint8_t *)base;
+    arena_size = size;
+    arena_used = 0;
 }

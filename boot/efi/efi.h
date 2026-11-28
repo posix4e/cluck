@@ -107,3 +107,14 @@ _Static_assert(offsetof(BootServices, handles) == 312, "x64 boot services");
 _Static_assert(offsetof(BootServices, locate_protocol) == 320, "x64 boot services");
 _Static_assert(offsetof(Network, mode) == 120, "x64 simple network protocol");
 _Static_assert(offsetof(NetworkMode, address) == 552, "current MAC address");
+
+typedef struct {
+    Status (EFIAPI *get_capability)(void *self, void *cap);
+    void *get_event_log;
+    void *hash_log_extend;
+    Status (EFIAPI *submit_command)(void *self, uint32_t in_size, uint8_t *in_buf,
+                                    uint32_t out_size, uint8_t *out_buf);
+} Tcg2Protocol;
+
+extern void silo_hw_set_arena(void *base, size_t size);
+extern void silo_hv_detect_cvm(uint64_t *out_packed);

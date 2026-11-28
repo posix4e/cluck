@@ -45,12 +45,23 @@ static uint64_t tsc(void) {
     return ((uint64_t)hi << 32) | lo;
 }
 
-#if REQUIRE_TDX
 static bool is_td(void) {
-    uint32_t version = 0x21, b, c = 0, d;
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    __asm__ volatile ("cpuid" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
+    if (a < 0x21u) return false;
+    uint32_t version = 0x21;
+    c = 0;
     __asm__ volatile ("cpuid" : "+a"(version), "=b"(b), "+c"(c), "=d"(d));
     uint32_t signature[3] = {b, d, c};
     return memcmp(signature, "IntelTDX    ", 12) == 0;
+}
+
+#if REQUIRE_CVM
+static bool is_hv_cvm(void) {
+    uint64_t packed = 0;
+    silo_hv_detect_cvm(&packed);
+    uint32_t iso = (uint32_t)(packed & 0xffu);
+    return iso == 2u || iso == 3u; /* AMD SEV-SNP or Intel TDX under Hyper-V */
 }
 #endif
 
@@ -204,7 +215,8 @@ lean_obj_res silo_efi_send(b_lean_obj_arg frame) {
 }
 
 lean_obj_res silo_efi_report(b_lean_obj_arg challenge) {
-#if REQUIRE_TDX
+#if REQUIRE_TDX || REQUIRE_CVM
+    if (!is_td()) return bytes(NULL, 0);
     // Intel TDG.MR.REPORT subtype 0. UEFI boot services use identity-mapped
     // private memory. Neither buffer is ever mapped for device access.
     static _Alignas(1024) uint8_t report[1024];
@@ -235,7 +247,8 @@ lean_obj_res silo_efi_report(b_lean_obj_arg challenge) {
 // (`stop_clock`, below, which says why that matters here).
 extern uint8_t *silo_hw_shared(uint64_t address, size_t size);
 uint64_t silo_efi_quote_ask(uint64_t address, uint64_t size) {
-#if REQUIRE_TDX
+#if REQUIRE_TDX || REQUIRE_CVM
+    if (!is_td()) return ~(uint64_t)0;
     if ((address & 4095) || (size & 4095) || size == 0 || size > (1u << 20)) return ~(uint64_t)0;
     uint64_t place = (uint64_t)(uintptr_t)silo_hw_shared(address, (size_t)size);
     uint64_t leaf = 1, width = 0;
@@ -278,6 +291,40 @@ static void stop_clock(void) {
     rt_print("silo: the firmware's clock could not be stopped\n");
 }
 
+
+static const Guid tcg2_guid = {0x607f766cu, 0x7455, 0x42be, {0x93, 0x0b, 0xe4, 0xd7, 0x6d, 0xb2, 0x72, 0x0f}};
+static Tcg2Protocol *tcg2_proto;
+
+lean_obj_res silo_efi_cvm_info(void) {
+    uint64_t packed = 0;
+    silo_hv_detect_cvm(&packed);
+    if (is_td()) packed |= (1ULL << 10);
+    return lean_io_result_mk_ok(lean_box_uint64(packed));
+}
+
+lean_obj_res silo_efi_tpm_submit(b_lean_obj_arg cmd) {
+    if (!system_table || !system_table->boot)
+        return error("UEFI boot services unavailable");
+    if (!tcg2_proto) {
+        if (system_table->boot->locate_protocol(&tcg2_guid, NULL, (void **)&tcg2_proto) != 0 || !tcg2_proto)
+            return error("UEFI has no EFI_TCG2_PROTOCOL");
+    }
+    size_t in_len = lean_sarray_size(cmd);
+    if (in_len < 10 || in_len > 4096)
+        return error("invalid TPM2 command length");
+    static uint8_t in_buf[4096];
+    static uint8_t out_buf[4096];
+    memcpy(in_buf, lean_sarray_cptr(cmd), in_len);
+    memset(out_buf, 0, sizeof(out_buf));
+    Status st = tcg2_proto->submit_command(tcg2_proto, (uint32_t)in_len, in_buf, (uint32_t)sizeof(out_buf), out_buf);
+    if (st != 0) return error("EFI_TCG2_PROTOCOL SubmitCommand failed");
+    uint32_t rsp_len = ((uint32_t)out_buf[2] << 24) | ((uint32_t)out_buf[3] << 16)
+                     | ((uint32_t)out_buf[4] << 8) | out_buf[5];
+    if (rsp_len < 10 || rsp_len > sizeof(out_buf))
+        return error("invalid TPM2 response length");
+    return bytes(out_buf, rsp_len);
+}
+
 extern int main(int, char **);
 Status EFIAPI efi_main(Handle image, SystemTable *table) {
     system_table = table;
@@ -288,6 +335,12 @@ Status EFIAPI efi_main(Handle image, SystemTable *table) {
         return EFI_ERROR_CODE(3);
     }
     rt_print("silo: Intel TDX EFI guest\n");
+#elif REQUIRE_CVM
+    if (!is_td() && !is_hv_cvm()) {
+        rt_print("silo: Confidential VM (Intel TDX or AMD SEV-SNP) required\n");
+        return EFI_ERROR_CODE(3);
+    }
+    rt_print("silo: Confidential VM EFI guest\n");
 #else
     rt_print("silo: development EFI guest\n");
 #endif

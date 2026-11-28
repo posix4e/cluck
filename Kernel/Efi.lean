@@ -34,4 +34,16 @@ did not, or when this is no trust domain. Stops the machine if the run is not in
 @[extern "silo_efi_quote_ask"]
 opaque quoteAsk (address : UInt64) (size : UInt64) : BaseIO UInt64
 
+/-- Packed confidential VM hardware info from CPUID:
+bits 0..7 = Hyper-V isolation type (0=none, 1=VBS, 2=AMD SEV-SNP, 3=Intel TDX),
+bit 8 = Hyper-V present, bit 9 = paravisor (OpenHCL) present, bit 10 = native Intel TDX leaf 0x21,
+bits 16..23 = shared GPA boundary bit index (vTOM / TDX shared bit). -/
+@[extern "silo_efi_cvm_info"]
+opaque cvmInfo : IO UInt64
+
+/-- Submit a raw TPM2 command buffer via UEFI `EFI_TCG2_PROTOCOL.SubmitCommand` and return the
+raw TPM2 response buffer (starting with the 10-byte TPM2 header). -/
+@[extern "silo_efi_tpm_submit"]
+opaque tpmSubmit (cmd : @& ByteArray) : IO ByteArray
+
 end Kernel.Efi

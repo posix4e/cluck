@@ -1,6 +1,7 @@
 import Kernel.Efi
 import Kernel.Net.VirtioNet
 import Kernel.Net.Gvnic
+import Kernel.Net.Netvsc
 
 /-! Ethernet frames one at a time, for the system's TCP (`Kernel/Net/Tcp.lean`) and whatever else takes
 frames singly: from this program's own driver for the card when the machine has a card it drives, and
@@ -28,6 +29,7 @@ open Kernel Kernel.Net
 inductive Driver where
   | virtio (card : VirtioNet.Card) (rings : VirtioNet.Rings)
   | gvnic (card : Gvnic.Card) (rings : Gvnic.Rings)
+  | netvsc (card : Netvsc.Card) (rings : Netvsc.Rings)
 
 /-- The card and what goes with it: frames taken from it and not yet handed on are in `batch` from `at_`
 to `length`, each with its length in two bytes before it; `tx` is where frames to be sent are gathered. -/
@@ -57,6 +59,9 @@ def around (w : @& Own) : Around :=
   | .gvnic card _ =>
     let packet := min 1500 (max 576 card.mtu.toNat)
     { gateway := ⟨#[10, 0, 2, 1]⟩, onLink := 32, resolver := ⟨#[169, 254, 169, 254]⟩, mss := (packet - 40).toUInt16 }
+  | .netvsc card _ =>
+    let packet := min 1500 (max 576 card.mtu.toNat)
+    { gateway := ⟨#[10, 220, 0, 1]⟩, onLink := 24, resolver := ⟨#[168, 63, 129, 16]⟩, mss := (packet - 40).toUInt16 }
 
 /-- Whether Google's card is among the machine's devices. -/
 private def googles : BaseIO Bool := do
@@ -75,20 +80,30 @@ def start : BaseIO (Option Own × String) := do
                    batch := Flat.zeros (card.size.toNat * 1520), length := 0, at_ := 0, tx := Flat.outbox 65536 },
             "a virtio card")
   | none =>
-    if !(← googles) then return (none, "")
-    match ← Gvnic.start with
-    | .error why => return (none, why)
-    | .ok (card, rings, notes) =>
-      -- The card hands frames over in places of 2,048 bytes; a batch has room for every place full.
-      return (some { driver := .gvnic card rings, scratch := Gvnic.scratchFor card,
-                     batch := Flat.zeros (card.rxSize.toNat * 2050), length := 0, at_ := 0, tx := Flat.outbox 65536 },
-              s!"Google's card, packets of {card.mtu}: {notes}")
+    if ← googles then
+      match ← Gvnic.start with
+      | .error why => return (none, why)
+      | .ok (card, rings, notes) =>
+        -- The card hands frames over in places of 2,048 bytes; a batch has room for every place full.
+        return (some { driver := .gvnic card rings, scratch := Gvnic.scratchFor card,
+                       batch := Flat.zeros (card.rxSize.toNat * 2050), length := 0, at_ := 0, tx := Flat.outbox 65536 },
+                s!"Google's card, packets of {card.mtu}: {notes}")
+    else
+      match ← Netvsc.start with
+      | .error why =>
+        if why == "not on Hyper-V" then return (none, "")
+        else return (none, why)
+      | .ok (card, rings, notes) =>
+        return (some { driver := .netvsc card rings, scratch := ByteArray.empty,
+                       batch := Flat.zeros (64 * 1520), length := 0, at_ := 0, tx := Flat.outbox 65536 },
+                s!"Hyper-V NetVSC, packets of {card.mtu}: {notes}")
 
 /-- The card's Ethernet address, six bytes. -/
 def mac (w : @& Own) : ByteArray :=
   let (high, low) := match w.driver with
     | .virtio card _ => (card.macHigh, card.macLow)
     | .gvnic card _ => (card.macHigh, card.macLow)
+    | .netvsc card _ => (card.macHigh, card.macLow)
   ByteArray.mk #[(high >>> 8).toUInt8, high.toUInt8, (low >>> 24).toUInt8, (low >>> 16).toUInt8, (low >>> 8).toUInt8, low.toUInt8]
 
 /-- What the card has, taken into `batch`. -/
@@ -100,6 +115,9 @@ private def take (driver : Driver) (scratch batch : ByteArray) : BaseIO (Driver 
   | .gvnic card rings =>
     let (rings, scratch, batch, length) ← Gvnic.receive card rings scratch batch
     return (.gvnic card rings, scratch, batch, length)
+  | .netvsc card rings =>
+    let (rings, scratch, batch, length) ← Netvsc.receive card rings scratch batch
+    return (.netvsc card rings, scratch, batch, length)
 
 /-- What is gathered in `tx`, given to the card. -/
 private def give (driver : Driver) (scratch : ByteArray) (tx : @& ByteArray) : BaseIO (Driver × ByteArray) := do
@@ -110,6 +128,9 @@ private def give (driver : Driver) (scratch : ByteArray) (tx : @& ByteArray) : B
   | .gvnic card rings =>
     let (rings, scratch) ← Gvnic.transmit card rings scratch tx
     return (.gvnic card rings, scratch)
+  | .netvsc card rings =>
+    let (rings, scratch) ← Netvsc.transmit card rings scratch tx
+    return (.netvsc card rings, scratch)
 
 /-- The next frame, or nothing when the card has none. Whoever calls this must hold `w` and nothing else
 that holds it, so that the arrays in it have one owner and are changed where they lie. -/
@@ -135,6 +156,7 @@ def mend (w : Own) : BaseIO (Own × String) := do
   let ⟨driver, scratch, batch, length, at_, tx⟩ := w
   match driver with
   | .virtio card rings => return (⟨.virtio card rings, scratch, batch, length, at_, tx⟩, "")
+  | .netvsc card rings => return (⟨.netvsc card rings, scratch, batch, length, at_, tx⟩, "")
   | .gvnic card rings =>
     if !(← Gvnic.wantsReset card) then return (⟨.gvnic card rings, scratch, batch, length, at_, tx⟩, "")
     match ← Gvnic.restart card with

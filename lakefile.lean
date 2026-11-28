@@ -230,3 +230,13 @@ lean_exe «net-dns-test» where
 lean_exe «dns-probe» where
   root := `DnsProbe
   moreLinkObjs := #[platformHosted, efiHosted]
+
+@[default_target]
+lean_exe «vmbus-test» where
+  root := `VmbusTest
+  moreLinkObjs := #[platformHosted, efiHosted]
+
+@[default_target]
+lean_exe «tpm2-test» where
+  root := `Tpm2Test
+  moreLinkObjs := #[platformHosted, efiHosted]

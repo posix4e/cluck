@@ -139,7 +139,10 @@
     <div class="eyebrow">How it works</div>
     <h2>The node stays outside. That is what lets the inside be small.</h2>
     <p class="wide">BuilderNet's nodes, as its release notes of 2025 described them, carry an execution
-      client, and with it the chain's state, inside (what it runs today was not looked up). This one keeps no copy of the chain's state. Each round it is handed
+      client, and with it the chain's state, inside. (That is a design that was published, not one that
+      is running: <a href="https://buildernet.org/docs">its documentation</a>, read on 28 November 2026,
+      says its nodes are not running in TEEs while it moves to a new security model.) This one keeps no
+      copy of the chain's state. Each round it is handed
       transactions together with proofs of the state they touch, checks the proofs against the state root
       in the parent block's header, and builds on that; it keeps up to 16 MiB of what earlier rounds
       proved to it. The header itself is the feeder's word: the guest does not know what the chain's head

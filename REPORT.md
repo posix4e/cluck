@@ -14,9 +14,13 @@ A builder in a TEE asks whoever sends it transactions to trust what is inside th
 has said what that is, it is a Linux image: a kernel, an init system, a C library, a TLS
 library, an execution client, the builder, and whatever configures them at boot. BuilderNet's nodes, for
 one, were described in [its release notes of April 2025][bn] as full Linux TDX images holding rbuilder,
-Reth, a proxy for order flow and one for attestation (what it runs in November 2026 was not looked up
-for this report). The kernel, and anything that runs with its
-rights, can read the transactions.
+Reth, a proxy for order flow and one for attestation. That is what it described then, not what it
+runs now: [its documentation][bn-now], read on 2026-11-28, says that BuilderNet "is currently
+transitioning to a new security model" and that during this period its nodes "are not running in
+TEEs", while its backrunning and routing services still do (the change to the documentation is of
+2026-09-29; it gives no reason and no date for a return). So the comparison in this report is with
+a design that was published, not with one that is running. The kernel of such an image, and anything
+that runs with its rights, can read the transactions.
 
 This is a builder whose guest is one EFI program of 4.2 MB. Above the firmware there is nothing else:
 no kernel, no C library, no OpenSSL, no shell, no file system, and one listening TCP port. The network
@@ -957,6 +961,7 @@ relays and their certificates' roots.
 - Three runs of 1,000 slots on earlier images: two with a block for every slot, one with 998.
 
 [bn]: https://buildernet.org/blog/2025/04/28/buildernet-v1.3
+[bn-now]: https://buildernet.org/docs
 [bn16]: https://buildernet.org/blog/2025/12/02/buildernet-v1.6
 [jaune]: https://github.com/skbaek/jaune
 [image-runs]: https://github.com/posix4e/cluck/actions/workflows/image.yml

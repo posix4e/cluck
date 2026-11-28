@@ -6,7 +6,7 @@
 <title>cluck: a block builder with far less inside it</title>
 <meta name="description" content="An Ethereum block builder that is one Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud, with no Linux under it. What it is, what it has done, what you still have to trust, and how to check it.">
 <meta property="og:title" content="A block builder in a trust domain, with far less inside it">
-<meta property="og:description" content="One Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud: no kernel, no C library, no shell. It bids at four relays all day, and a block it built is on mainnet. What that shows and what it does not.">
+<meta property="og:description" content="One Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud: no kernel, no C library, no shell. It bids through four relays, slot after slot, and a block it built is on mainnet. What that shows and what it does not.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -98,10 +98,11 @@
 
   <h1>A block builder in a trust domain, with far less inside it.</h1>
   <p class="lede">A builder in a TEE asks whoever sends it transactions to trust what is inside the TEE.
-    Where builders have said what that is, it is a Linux image: a kernel, an init system, a C library, a
+    Where a builder has said what that is, it is a Linux image: a kernel, an init system, a C library, a
     TLS library, an execution client and the builder. This one is <strong>a single program of 4.2 MB,
     written in Lean, with nothing else above the firmware</strong>. It runs in an Intel TDX trust domain
-    on Google Cloud, bids at four relays in every slot, and a block it built there is on mainnet.</p>
+    on Google Cloud, bids through four relays in nearly every slot, and a block it built there is on
+    mainnet.</p>
   <div class="actions">
     <a class="button main" href="live.html">Check the running one in your browser</a>
     <a class="button" href="https://github.com/posix4e/cluck/blob/main/REPORT.md">The report, with every number</a>
@@ -110,8 +111,8 @@
 
   <div class="facts">
     <div class="fact"><b>4.2 MB</b><span>the whole guest: one EFI program. No kernel, no C library, no OpenSSL, no shell, one listening port</span></div>
-    <div class="fact"><b>0.8% C</b><span>and that C reads no frame, no request and no certificate. The rest is Lean</span></div>
-    <div class="fact"><b>24 blocks a slot</b><span>built, signed and posted to four relays, about three a second, all day</span></div>
+    <div class="fact"><b>0.8% C</b><span>by the file it was compiled from, and that C reads no frame, no request and no certificate. The rest is compiled Lean, which carries C of Lean's own: see the table</span></div>
+    <div class="fact"><b>About 20 blocks a slot</b><span>built and signed about three times a second, each posted to the relays the slot's proposer is registered with</span></div>
     <div class="fact"><b>Block 26513991</b><span>built in the trust domain on Google Cloud and proposed, 28 November 2026. It was paid for</span></div>
   </div>
 
@@ -122,8 +123,11 @@
       transaction there: one program of this size and kind, and not a Linux image. The network card's
       driver, Ethernet, IP, TCP, DNS, TLS 1.3, X.509, HTTP, the EVM, the Merkle-Patricia trie, BLS signing
       and the builder itself are all Lean in that one program. Lean is a language in which a program cannot
-      reach memory it was not given. That is all "Lean" means here: it does not mean proved, and nothing
-      proved covers the builder.</p>
+      reach memory it was not given, as far as the compiler and the C under the program are right. That
+      is all "Lean" means here: it does not mean proved, and nothing proved covers the builder. The report
+      says where even that much is known not to hold: seven start-up routines of a library are replaced
+      by ones that do nothing, and nothing keeps the image's code from being written or its data from
+      being run.</p>
     <p class="wide">It is not a claim that somebody who sends this builder a sealed transaction has less
       to trust in all. The machine that feeds the guest is outside it, measured by nobody, and chooses
       every other transaction of every block. What it can learn about a sealed transaction that way has
@@ -134,28 +138,41 @@
   <section id="how">
     <div class="eyebrow">How it works</div>
     <h2>The node stays outside. That is what lets the inside be small.</h2>
-    <p class="wide">A builder normally carries a whole execution client and the chain's state. This one
-      holds no state. Each round it is handed transactions together with proofs of the state they touch,
-      checks the proofs, and builds on that.</p>
+    <p class="wide">BuilderNet's nodes, as its release notes of 2025 described them, carry an execution
+      client, and with it the chain's state, inside (what it runs today was not looked up). This one keeps no copy of the chain's state. Each round it is handed
+      transactions together with proofs of the state they touch, checks the proofs against the state root
+      in the parent block's header, and builds on that; it keeps up to 16 MiB of what earlier rounds
+      proved to it. The header itself is the feeder's word: the guest does not know what the chain's head
+      is.</p>
     <div class="cards">
       <div class="card out"><span class="when">1 · outside, ours, unmeasured</span><h3>The feeder</h3>
         <p>An ordinary machine with an ordinary node. About three times a second it sends the guest the
           transactions pending in public and proofs of the state they read. It sees the public flow and
-          chooses what the guest sees of it.</p></div>
+          chooses what the guest sees of it. It also names the slot, the proposer, the fee recipient and
+          the time, and the guest signs a bid for whatever it then builds.</p></div>
       <div class="card"><span class="when">2 · inside the trust domain</span><h3>The guest</h3>
-        <p>Checks the proofs, orders the transactions by what they pay, runs them, and signs a bid for
-          the block with a key it drew when it started and that never leaves it. Then it posts the block
-          to the relays itself, over its own TLS.</p></div>
+        <p>Checks the proofs, runs the round's new transactions after those already in the block (a block
+          built from nothing is in order of what each pays), and signs a bid with a key it drew when it
+          started. No request returns that key, which is as good as the code that reads the feeder's
+          bytes. Then it posts the block to the relays itself, over its own TLS.</p></div>
       <div class="card out"><span class="when">3 · outside, as for any builder</span><h3>Four relays</h3>
-        <p>Flashbots, Ultrasound, Aestus and Titan. Each sees every block whole, as it does from any
-          builder, and publishes every bid beside the key that signed it.</p></div>
+        <p>Flashbots, Ultrasound, Aestus and Titan. A block goes to those that hold the proposer's
+          registration, and each sees it whole, as it does from any builder. Three of the four list the
+          bids they are sent beside the key that signed them; Titan gave no such list when asked.</p></div>
       <div class="card out"><span class="when">4 · outside</span><h3>The proposer</h3>
-        <p>Takes the best bid a relay offers it. Ours is taken when it pays most, which, from the public
-          pool alone, it does not.</p></div>
+        <p>Takes the best bid its relays offer it. From the public pool alone, ours is not that. In the
+          day below it was worth more than the taken block once, and that proposer took the other,
+          through a relay this builder does not post to.</p></div>
     </div>
     <p class="wide" style="margin-top:18px">Private flow has to be sealed to the guest, so that the feeder
-      carries it without reading it. Anybody can do that through a <a href="send.html">door</a> that hands
-      the guest a sealed transaction and nothing else. Nobody outside this project has yet.</p>
+      carries it without reading it. Anybody can do that through a <a href="send.html">door</a> that
+      passes the guest a sealed transaction, or a request for its key and a quote, and nothing else.
+      Nobody outside this project has yet. Not reading it is not learning nothing: unless the sender
+      brings the proofs, the feeder is asked for them and so learns which accounts and storage the
+      transaction touches, and it could have the transaction run on a state it made up and see what it
+      reads there. A transaction sealed with its own proofs is not open to that, and on Google Cloud
+      today such a one is kept and never built in. The door's machine is measured by nobody and could
+      ask the guest whatever the feeder can.</p>
 
     <div class="table"><table>
       <tr><th>What is in the 4.2 MB</th><th class="n">Share</th><th>Whose</th></tr>
@@ -166,6 +183,12 @@
       <tr><td>Start-up, constants, relocations</td><td class="n">1.5%</td><td>the compiler's and linker's</td></tr>
       <tr><td>C: allocator, reference counts, entry from firmware, device registers, the TDX calls</td><td class="n">0.8%</td><td>this project's</td></tr>
     </table></div>
+    <p class="wide" style="margin-top:14px">The shares are of the 4,081,741 bytes counted; the file is
+      4,160,512, the rest its headers, the linker's tables and padding. The rows say whose program the
+      bytes carry out, not who wrote the instructions. Compiled Lean is C that Lean's compiler wrote,
+      built against Lean's own header, and of the code compiled here from Lean 71% is instructions from
+      that header (counting references, reading a field): 3,590 lines of C by Lean's authors, trusted
+      here as the compiler is. Nobody here has reviewed that header, or Jaune.</p>
   </section>
 
   <section id="block">
@@ -191,7 +214,8 @@
       taken. The payment is the block's first transaction. It was signed outside the guest, by the feeder,
       with a test wallet's key: the guest signs no payment and does not know one from any other
       transaction. Without it the block was worth 0.00176 ETH, and the best other bid Titan lists for
-      that slot was 0.00422 ETH.</p>
+      that slot was 0.00422 ETH. The slot was not a typical one: it had three rounds and not twenty-five,
+      the last answered 0.42 s before the slot began.</p>
     <p class="wide"><strong>What it shows:</strong> a block built in that guest, on that cloud, is one that
       relays pass on and a proposer signs, and it is valid on the chain. <strong>What it does not
       show:</strong> that such a block wins unpaid. No sealed transaction was in it.</p>
@@ -209,9 +233,9 @@
       nothing added to any bid:</p>
     <div class="facts" style="margin-top:14px">
       <div class="fact"><b>7,277 of 7,384</b><span>slots with a bid sent. In 106 of the rest no relay we post to held the proposer's registration</span></div>
-      <div class="fact"><b>160,542</b><span>blocks sent to relays. A node's validator judged every one valid afterwards</span></div>
-      <div class="fact"><b>0.35 s</b><span>a round: request in, block built, signed and posted. 24 rounds a slot at the median</span></div>
-      <div class="fact"><b>82 of 438,503</b><span>answers from relays were refusals, 13 of them for a bid that came after its slot was over</span></div>
+      <div class="fact"><b>160,542</b><span>blocks sent to relays. The feeder's own node judged every one valid afterwards: valid on the parent it names, which need not still be the head</span></div>
+      <div class="fact"><b>0.35 s</b><span>a round at the median, about 0.2 s of it asking the guest (request, build, posts and the relays' answers) and the rest the feeder gathering transactions and proofs. 24 rounds a slot</span></div>
+      <div class="fact"><b>82 of 438,503</b><span>answers from relays were refusals, 13 of them for a bid that came after its slot was over. 37,267 were 202: under the relay's floor, the block not checked</span></div>
     </div>
     <div class="table"><table>
       <tr><th>Against the block the proposer took, over 6,290 slots a relay lists</th><th class="n">Ours</th><th class="n">Taken</th></tr>
@@ -221,14 +245,19 @@
       <tr><td>Slots where ours was worth as much or more</td><td class="n" colspan="2">1</td></tr>
     </table></div>
     <p class="wide" style="margin-top:16px">The summed figure is the truer one: the slots that pay are far
-      above the median, and in those ours is furthest behind. The reason is what it sees. A winning block
-      is mostly transactions sent to builders in private, and this builder has only the public pool.</p>
+      above the median, and in those ours is furthest behind. The reason is what it sees: only the pool
+      of the one node that feeds it, with no private flow, no bundles and no blobs. Of the fees in the
+      taken blocks that were public in that pool a second before the slot, ours held 86% (600 slots from late on
+      25 November), so most of what it lacks was never public as that node saw it.</p>
     <p class="wide"><strong>When the bids are made.</strong> The taken bids that relays give a time for
-      reached their relay about a second after the slot began. Ours stopped about a second before the slot
-      until 27 November, then went on to 0.6 s after it, and since 02:58 UTC on the 28th to 0.9 s after.
-      Inside each slot, the last block of the later rule against the last one the first rule would have
-      sent: 12% more at 0.6 s, and 15% more at 0.9 s over ten hours. The later rule cost 26 refusals for
-      lateness in those ten hours, and no slot went without a bid for it.</p>
+      reached their relay a second or more after the slot began: 1.02 s at the median of 45 looked up on
+      the 27th, 1.31 s of 21 on the 28th. Ours stopped about a second before the slot until 27 November.
+      Through that day the last of ours reached a relay 0.40 s after the slot began, and since 02:58 UTC
+      on the 28th 0.63 s after: still before most of the taken bids are in. Inside each slot, the last
+      block against the last one the first rule would have sent paid 12% more over that day, summed, and
+      15% more over the first ten hours of the later rule. The later rule cost a refused last bid, for
+      coming after the slot was over, in 26 slots of those ten hours, against three such refusals in the
+      same hours the day before; the bids before them stood. Later than that has not been tried.</p>
   </section>
 
   <section id="trust">
@@ -241,14 +270,19 @@
         read its keys. It is measured, and Google signs for the measurement, which is checked. What it
         does is Google's word: nobody else builds it.</li>
       <li><strong>The image</strong>, whose measurement anyone can work out from the file.</li>
-      <li><strong>Four certificate roots</strong> the image holds for the relays' names.</li>
+      <li><strong>Four certificate roots</strong> the image holds for the relays' names, and every
+        authority under them.</li>
       <li><strong>What built the image:</strong> Lean's compiler, the C compiler and linker that come
         with it, and the ready-made modules it links against.</li>
     </ol>
-    <p class="wide" style="margin-top:16px">Not trusted with a transaction's bytes: Google as host (but
-      for its firmware), the cloud's network, and the feeder. What they can still do is said at length in
-      the <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">threat model</a>. In short:
-      any of them can starve the guest, and the feeder chooses the rest of every block.</p>
+    <p class="wide" style="margin-top:16px">Not trusted with a sealed transaction's bytes: Google as host
+      (but for its firmware), the cloud's network, and the feeder. What they can still do is said at
+      length in the <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">threat model</a>.
+      In short: any of them can starve the guest, and the feeder chooses the rest of every block, names
+      the head it is built on, and gives the date the relays' certificates are judged at. The relays are
+      not in the list above and read everything all the same: the guest posts each whole block to them,
+      a sealed transaction with the rest, before any proposer has signed for it. That is so of every
+      builder that bids through relays.</p>
 
     <div class="note"><strong>What this is not.</strong>
       It is not a competitive builder: it sees only the public pool, and the one block proposers have
@@ -259,6 +293,10 @@
       transaction of the block, and what it can find out about a sealed one by doing so is unmeasured.
       Sealing hides a transaction's bytes from that machine, not what the transaction does.
       It is not fast: one core, one block at a time, a third of a second a round.
+      It is not hardened: none of the code that reads the feeder's and the network's bytes has been
+      fuzzed, no side channel was measured on a running guest, certificates are not checked for
+      revocation, the guest's one port is plain TCP that asks nobody who they are behind a firewall
+      rule of Google's, and one feeder at somebody's home is all that feeds it.
       And it is not old or reviewed: the first commit is of 16 November 2026, and nobody outside the
       project has read any of it.</div>
   </section>
@@ -266,15 +304,15 @@
   <section id="check">
     <div class="eyebrow">Check it yourself</div>
     <h2>From a bid at a relay back to the source</h2>
-    <p class="wide">A relay lists every bid it is sent beside the key that signed it. The guest says, in a
-      TDX quote, that the key is its own. So a bid can be followed back to source with nothing from us but
-      the repository.</p>
+    <p class="wide">Three of the four relays list the bids they are sent beside the key that signed them.
+      The guest says, in a TDX quote, that the key is its own. So a bid can be followed back to source
+      with nothing from us but the repository; where that is thinner than it looks is said below.</p>
     <ol class="plain">
       <li><strong>The bid.</strong> Ask a relay for the bids under the builder's key.
         <a href="live/builder.txt"><code>live/builder.txt</code></a> has the key and a link.</li>
       <li><strong>The key is the guest's.</strong> <a href="live.html">This page</a> checks the quote in
-        your browser, with nothing sent anywhere, as far as a page can: it takes the image's measurement
-        from a file of ours.</li>
+        your browser, from files of this site alone, as far as a page can: it takes the image's
+        measurement from a file of ours and does not ask Intel how the platform stands.</li>
       <li><strong>The guest is this program, on Google's firmware.</strong> Build the image from the
         commit <code>live/builder.txt</code> names and run <code>scripts/gce-check</code> on it. It asks
         whether the quote's signatures lead to Intel's root, whether Intel calls the platform up to date
@@ -286,18 +324,29 @@
     </ol>
     <p class="wide" style="margin-top:16px">Every key the builder has bid under on Google Cloud, eleven so
       far, is in <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md#check-it-yourself">the
-      report</a>, with the first and last slot bid under each.</p>
+      report</a>, with the first and last slot bid under each. Only the running key has its quote
+      published, so that the ten before it were a guest's is our word.</p>
+    <p class="wide"><strong>Where this is thinner than it looks.</strong> The image has been built on two
+      machines, ours and GitHub's, with the same release of Lean and the same ready-made modules of
+      mathlib; nobody here has built either of those from source. The script that asks Intel how the
+      platform stands was written here and has not been compared with Intel's own verification library.
+      Nothing looks for a statement of Google's since withdrawn. RTMR0, the machine's configuration as
+      the firmware measured it, is not worked out from anything. And the record of the running guest is
+      written by hand after each start, so until that is done the page can name a key the guest no longer
+      has.</p>
 
     <h3 style="margin-top:28px">Build it</h3>
-    <p class="wide">Linux on x86-64 and Lean through elan. The image comes out the same file each time.</p>
+    <p class="wide">Linux on x86-64 and Lean through elan. The image has come out the same file on the two
+      machines it has been built on.</p>
 <pre>git clone https://github.com/posix4e/cluck && cd cluck/evm
 # fetch mathlib's ready-made modules first: the command is in evm/README.md
 lake build
 scripts/build-efi tdx                 # .lake/build/efi/tdx/evm-os/BOOTX64.EFI</pre>
     <p class="wide" style="margin-top:14px">Starting it on a TDX machine of your own or on Google Cloud,
-      checking a quote against the file, and feeding it from a node are each a few commands, under
+      checking a quote against the file, and feeding it from a node are under
       <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md#reproduce-it">"Reproduce it"</a> in
-      the report.</p>
+      the report. A machine of your own needs a QEMU that starts trust domains and firmware built from
+      source; feeding needs a synced reth with a patch from this repository, and a beacon node.</p>
   </section>
 
   <footer>

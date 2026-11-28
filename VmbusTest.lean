@@ -62,4 +62,16 @@ def main : IO Unit := do
   check "rndis unwrap rejects truncated" (unwrapRndisDataPacket? (wrapped.extract 0 50) == none)
   check "rndis unwrap rejects non-packet" (unwrapRndisDataPacket? (buildRndisInit 1) == none)
 
+  -- 6. Chimney send-buffer completion tracking & free-slot selection
+  let mut busy := Array.replicate 4 (0 : UInt64)
+  check "chimney initial slot 0" (findFreeTxSlot busy 0 == some 0)
+  busy := busy.set! 0 101 |>.set! 1 102 |>.set! 2 103
+  check "chimney skips busy slots to 3" (findFreeTxSlot busy 0 == some 3)
+  busy := busy.set! 3 104
+  check "chimney full returns none" (findFreeTxSlot busy 2 == none)
+  busy := markTxComp busy 102
+  check "chimney completion frees slot 1" (findFreeTxSlot busy 2 == some 1)
+  busy := markTxComp busy 999
+  check "chimney unknown tid leaves slot 1 free" (findFreeTxSlot busy 0 == some 1)
+
   IO.println "vmbus-test: all checks passed"

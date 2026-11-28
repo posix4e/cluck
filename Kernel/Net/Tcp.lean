@@ -502,10 +502,29 @@ private def Endpoint.fresh (e : Endpoint) (key : Key) (peer : Peer) (phase : Pha
   { key, peer, phase, una := iss, snd := iss, top := iss, rcv, window := e.window, shift := min e.shift 14,
     mss := e.mssFor peer, burst := e.burst, touched := now }
 
+private def Endpoint.evictOldestTimeWait (e : Endpoint) : Endpoint := Id.run do
+  let mut bestIdx : Option Nat := none
+  let mut bestTouched : Nat := 0
+  for i in [0:e.conns.size] do
+    let c := e.conns[i]!
+    if c.phase == .timeWait then
+      match bestIdx with
+      | none => bestIdx := some i; bestTouched := c.touched
+      | some _ => if c.touched < bestTouched then bestIdx := some i; bestTouched := c.touched
+  match bestIdx with
+  | none => e
+  | some idx =>
+    let mut out := Array.emptyWithCapacity (e.conns.size - 1)
+    for i in [0:e.conns.size] do
+      if i != idx then out := out.push e.conns[i]!
+    { e with conns := out }
+
 private def listen (e : Endpoint) (p : Peer) (s : Segment) (iss : UInt32) (now : Nat) :
     Endpoint × Array Event := Id.run do
   if s.dst != e.listenPort || s.has ack then return (e, reset p s)
-  if s.has rst || !s.has syn || s.has fin || s.src == 0 || e.conns.size ≥ maxConnections then return (e, #[])
+  if s.has rst || !s.has syn || s.has fin || s.src == 0 then return (e, #[])
+  let e := if e.conns.size ≥ maxConnections then e.evictOldestTimeWait else e
+  if e.conns.size ≥ maxConnections then return (e, #[])
   let c := e.fresh ⟨p.ip, s.src, s.dst⟩ p .synReceived iss (s.seq + 1) now
   let c := { c with peerWindow := s.window.toNat, windowSeq := s.seq, peerMss := negotiatedMss c.mss p s,
                     scaling := s.scale.isSome, peerShift := s.scale.getD 0 }
@@ -529,7 +548,10 @@ def Endpoint.receive (e : Endpoint) (now : Nat) (iss : UInt32) (p : Peer) (bytes
 def Endpoint.connect (e : Endpoint) (now : Nat) (iss : UInt32) (peer : Peer) (localPort remotePort : UInt16) :
     Endpoint × Array Event := Id.run do
   let key : Key := ⟨peer.ip, remotePort, localPort⟩
-  if localPort == 0 || remotePort == 0 || e.conns.size ≥ maxConnections || e.conns.any (·.key == key) then
+  if localPort == 0 || remotePort == 0 || e.conns.any (·.key == key) then
+    return (e, #[])
+  let e := if e.conns.size ≥ maxConnections then e.evictOldestTimeWait else e
+  if e.conns.size ≥ maxConnections then
     return (e, #[])
   let c := e.fresh key peer .synSent iss 0 now
   let (c, event) := c.transmit now (c.packet syn)

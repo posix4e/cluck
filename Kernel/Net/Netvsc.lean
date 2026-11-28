@@ -58,7 +58,7 @@ def oidPacketFilter  : UInt32 := 0x0001010e
 def filterMask       : UInt32 := 0x0000000f -- DIRECTED | MULTICAST | ALL_MULTICAST | BROADCAST
 
 def rxBufPages   : Nat := 128 -- 512 KiB receive buffer
-def sendBufPages : Nat := 64  -- 256 KiB chimney send buffer
+def sendBufPages : Nat := 128 -- 512 KiB chimney send buffer (~85 slots)
 def txSlots      : Nat := 32  -- 32 x 4 KiB GPA-Direct fallback slots
 
 private def padNvsp (b : ByteArray) : ByteArray :=
@@ -136,6 +136,24 @@ structure Card where
 structure Rings where
   nextTxSlot : Nat := 0
   nextTransId : UInt64 := 100
+  txBusy : Array UInt64 := #[]
+
+/-- Clear the chimney send-buffer slot tracked under transaction ID `tid`. -/
+def markTxComp (busy : Array UInt64) (tid : UInt64) : Array UInt64 := Id.run do
+  if tid == 0 then return busy
+  for i in [0:busy.size] do
+    if busy[i]! == tid then
+      return busy.set! i 0
+  return busy
+
+/-- Find the next free (`0`) chimney send-buffer slot starting cyclically at `start`. -/
+def findFreeTxSlot (busy : Array UInt64) (start : Nat) : Option Nat := Id.run do
+  let n := busy.size
+  if n == 0 then return none
+  for k in [0:n] do
+    let idx := (start + k) % n
+    if busy[idx]! == 0 then return some idx
+  return none
 
 private def waitComp (ch : Vmbus.Channel) (wantNvsp : UInt32) (spins : Nat := 8000000) :
     BaseIO (Option ByteArray) := do
@@ -329,20 +347,25 @@ def start : BaseIO (Except String (Card × Rings × String)) := do
     macLow
     mtu := 1500
   }
-  return .ok (card, { nextTxSlot := if sendSecCnt > 4 then 4 else 0, nextTransId := transId },
+  return .ok (card, { nextTxSlot := if sendSecCnt > 4 then 4 else 0, nextTransId := transId, txBusy := Array.replicate sendSecCnt 0 },
     s!"nvsp=0x{Nat.toDigits 16 nvspVer.toNat |> String.ofList} ssec={sendSecSize}x{sendSecCnt} {vmbusNote}")
 
-/-- Drain all currently available Ethernet frames from the VMBus RX ring into `batch`. -/
+/-- Drain all currently available Ethernet frames from the VMBus RX ring into `batch`,
+while recycling completed chimney send-buffer slots from `VM_PKT_COMP`. -/
 def receive (card : @& Card) (rings : Rings) (scratch batch : ByteArray) :
     BaseIO (Rings × ByteArray × ByteArray × USize) := do
   let mut out := batch
   let mut written : USize := 0
+  let mut busy := rings.txBusy
+  let mut dataPkts : Nat := 0
   let compPayload := buildNvspRndisPktComp nvspStatSuccess
-  for _ in [0:64] do
+  for _ in [0:256] do
+    if dataPkts >= 64 then break
     match ← Vmbus.recvPacket card.ch with
     | none => break
     | some pkt =>
       if pkt.pktType == pktDataUsingXferPages && pkt.raw.size >= 24 then
+        dataPkts := dataPkts + 1
         let rangeCnt := (rd32LE pkt.raw 20).toNat
         for i in [0:rangeCnt] do
           let roff := 24 + i * 8
@@ -359,8 +382,8 @@ def receive (card : @& Card) (rings : Rings) (scratch batch : ByteArray) :
                   written := written + 2 + fn
         let _ ← Vmbus.sendComp card.ch pkt.transId compPayload
       else if pkt.pktType == pktComp then
-        pure ()
-  return (rings, scratch, out, written)
+        busy := markTxComp busy pkt.transId
+  return ({ rings with txBusy := busy }, scratch, out, written)
 
 /-- Transmit all Ethernet frames gathered in `tx` outbox (`Flat.outbox` layout). -/
 def transmit (card : @& Card) (rings : Rings) (scratch : ByteArray) (tx : @& ByteArray) :
@@ -369,6 +392,7 @@ def transmit (card : @& Card) (rings : Rings) (scratch : ByteArray) (tx : @& Byt
   let mut at_ : USize := 8
   let mut slot := rings.nextTxSlot
   let mut tid := rings.nextTransId
+  let mut busy := rings.txBusy
   let useChimney := card.sendSecSize >= 2048 && card.sendSecCnt > 0 && card.sendBuf != 0
   let slotCount := if useChimney then card.sendSecCnt else txSlots
   while at_ + 2 <= limit do
@@ -378,12 +402,21 @@ def transmit (card : @& Card) (rings : Rings) (scratch : ByteArray) (tx : @& Byt
       let frame := tx.extract (at_ + 2).toNat (at_ + 2 + fn).toNat
       let rndis := wrapRndisDataPacket frame
       if useChimney then
-        let dst := card.sendBuf + (slot * card.sendSecSize).toUInt64
+        let chosen := match findFreeTxSlot busy slot with
+          | some freeIdx => freeIdx
+          | none => slot
+        let dst := card.sendBuf + (chosen * card.sendSecSize).toUInt64
         Hw.store dst rndis
-        let nvsp := buildNvspSendRndisPkt rmcData slot.toUInt32 rndis.size.toUInt32
+        let nvsp := buildNvspSendRndisPkt rmcData chosen.toUInt32 rndis.size.toUInt32
+        let mut sent := false
         for _ in [0:1000] do
-          if ← Vmbus.sendInband card.ch pktFlagCompletionReq tid nvsp then break
+          if ← Vmbus.sendInband card.ch pktFlagCompletionReq tid nvsp then
+            sent := true
+            break
           Hw.pause
+        if sent && chosen < busy.size then
+          busy := busy.set! chosen tid
+        slot := (chosen + 1) % slotCount
       else
         let nvsp := buildNvspSendRndisPkt rmcData
         let slotAddr := card.txBase + (slot * 4096).toUInt64
@@ -393,9 +426,9 @@ def transmit (card : @& Card) (rings : Rings) (scratch : ByteArray) (tx : @& Byt
           if ← Vmbus.sendGpaDirect card.ch pktFlagCompletionReq tid rndis.size.toUInt32 0 slotPfn nvsp then
             break
           Hw.pause
-      slot := (slot + 1) % slotCount
+        slot := (slot + 1) % slotCount
       tid := tid + 1
     at_ := at_ + 2 + fn
-  return ({ nextTxSlot := slot, nextTransId := tid }, scratch)
+  return ({ nextTxSlot := slot, nextTransId := tid, txBusy := busy }, scratch)
 
 end Kernel.Net.Netvsc

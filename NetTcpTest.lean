@@ -355,6 +355,57 @@ def main : IO UInt32 := do
     worst := max worst (now - 1000)
   IO.println s!"net-tcp-test: the slowest lossy path took {worst} ms of its clock"
 
+  -- Active-closed connections in TIME_WAIT must be evicted when the table fills so short-lived
+  -- HTTP servers (e.g. >32 /ping requests within 120s) never lock out new SYNs.
+  do
+    let mut srv : Endpoint := { listenPort := 7445 }
+    let mut succeeded : Nat := 0
+    for i in [0:48] do
+      let port : UInt16 := (40000 + i).toUInt16
+      let now := 5000 + i * 10
+      let mut cli : Endpoint := { listenPort := 0 }
+      let (cli1, ev0) := cli.connect now (1000 + i.toUInt32 * 100) there port 7445
+      cli := cli1
+      let mut q : Array (Bool × ByteArray) := #[]
+      for ev in ev0 do
+        if let .emit _ raw := ev then q := q.push (true, raw)
+      let mut gotReply := false
+      let mut steps : Nat := 0
+      while !q.isEmpty && steps < 40 do
+        steps := steps + 1
+        let mut next : Array (Bool × ByteArray) := #[]
+        for (toSrv, raw) in q do
+          if toSrv then
+            let (s', evs) := srv.receive now (5000 + i.toUInt32 * 100) remote raw
+            srv := s'
+            for ev in evs do
+              match ev with
+              | .emit _ r => next := next.push (false, r)
+              | .opened k =>
+                let (s2, e2) := srv.send now k "OK".toUTF8
+                let (s3, e3) := s2.close now k
+                srv := s3
+                for x in e2 ++ e3 do
+                  if let .emit _ r := x then next := next.push (false, r)
+              | _ => pure ()
+          else
+            let (c', evs) := cli.receive now 1 there raw
+            cli := c'
+            for ev in evs do
+              match ev with
+              | .emit _ r => next := next.push (true, r)
+              | .data _ b => if b == "OK".toUTF8 then gotReply := true
+              | .finished k =>
+                let (c2, e2) := cli.close now k
+                cli := c2
+                for x in e2 do
+                  if let .emit _ r := x then next := next.push (true, r)
+              | _ => pure ()
+        q := next
+      if gotReply then succeeded := succeeded + 1
+    check s!"TIME_WAIT eviction allows 48 back-to-back active-closed connections ({succeeded}/48)" (succeeded == 48)
+
+
   let failed ← failures.get
   if failed != 0 then return 1
   IO.println "net-tcp-test: all checks passed"

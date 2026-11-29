@@ -1,8 +1,9 @@
 # cluck
 
 A Lean unikernel for confidential machines, with everything built on it in one repository: Lean all the way
-down, with no Linux and no C library in the guest. A service on it is a function from bytes to bytes;
-`Demo/` is the one that comes with it. There are three things here.
+down, with no Linux and no C library in the guest. An app on it is a Lean program linked with the OS into
+one image; `Demo/` is the one that comes with it, and "Building on it" below is how to put one of your own
+there. There are three things here.
 
 - **The OS, for AWS Nitro Enclaves.** It boots with no AWS-supplied boot files, answers its parent over
   vsock, and returns an attestation that verifies on another machine. This is where the OS started, and most
@@ -11,17 +12,19 @@ down, with no Linux and no C library in the guest. A service on it is a function
   link, with Ethernet, IPv4, IPv6, TCP, UDP and a DNS resolver in Lean on the same minimal runtime, and
   returns a TDX report for a relying party to have quoted. See
   [building and running the TDX guest](TDX.md).
-- **[`evm/`](evm/README.md), an experiment in a package of its own.** An Ethereum block importer, built from
-  someone else's executable specification of the EVM in Lean, running as a service on this OS in a TDX trust
-  domain. The OS does not depend on it.
+- **[`evm/`](evm/README.md), the largest app on it, in a package of its own.** An Ethereum block importer
+  and builder, begun from someone else's executable specification of the EVM in Lean, running on this OS in
+  a TDX trust domain. The OS does not depend on it: it takes the OS as a dependency, as any app would, and
+  is here as the worked example of one.
 
 The OS itself is called silo-os, and keeps that name wherever a name is part of how it works: the Lake
 package is `«silo-os»`, the machine's own lines on its console begin `silo:`, and the scripts' settings begin
 `SILO_`. The two targets share the runtime, its proofs and the demo service; they differ in how the machine
 is entered, in what carries bytes to the service, and in what the attestation is.
 
-A short tour of all three, with a picture of the attestation being checked in a browser, is at
-<https://posix4e.github.io/cluck/> (`docs/`).
+A page for the OS, what an app on it is given, and the examples, with a picture of the attestation being
+checked in a browser, is at <https://posix4e.github.io/cluck/> (`docs/`). The builder's own pages are under
+it.
 
 [REPORT.md](REPORT.md) is a short account of the builder in `evm/` for people who build blocks in trusted
 execution environments: what is inside the trust domain, what is still trusted, what it does on Google

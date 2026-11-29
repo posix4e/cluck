@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cluck: a Lean unikernel for TEEs</title>
-<meta name="description" content="An operating system written in Lean that boots in an AWS Nitro Enclave or an Intel TDX trust domain with no Linux under it, and an Ethereum block validator running on it.">
-<meta property="og:title" content="cluck: a Lean unikernel for TEEs">
-<meta property="og:description" content="Lean all the way down in Nitro Enclaves and Intel TDX: no Linux, no libc, its own IP stack, answers bound to an attestation a browser can check. With an Ethereum block validator running on it.">
+<title>cluck: a Lean unikernel for TEEs, and the apps on it</title>
+<meta name="description" content="An operating system written in Lean that boots in an AWS Nitro Enclave or an Intel TDX trust domain with no Linux under it. An app on it is a Lean program linked into one small image; an Ethereum block builder is the largest so far.">
+<meta property="og:title" content="cluck: a Lean unikernel for TEEs, and the apps on it">
+<meta property="og:description" content="Lean all the way down in Nitro Enclaves and Intel TDX: no Linux, no libc, its own IP stack, answers bound to an attestation a browser can check. Put a Lean program of your own on it; an Ethereum block builder is the largest example.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -84,6 +84,10 @@
   .two { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 6px; }
   footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--soft);
            font-size: 0.86rem; }
+  .card.big { grid-column: 1 / -1; }
+  .cards.four { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .card .links { margin-top: 10px; }
+  .card .links a { display: inline-block; margin-right: 16px; }
 </style>
 </head>
 <body>
@@ -91,45 +95,46 @@
   <div class="top">
     <span class="name">cluck</span>
     <nav>
-      <a href="#guest">The guest</a><a href="#proof">Attestation</a><a href="#evm">Ethereum blocks</a>
-      <a href="builder.html">The builder, explained</a>
-      <a href="live.html">The builder, live</a><a href="send.html">Send it a transaction</a>
+      <a href="#guest">The OS</a><a href="#app">An app on it</a><a href="#examples">Examples</a>
+      <a href="#proof">Attestation</a><a href="#build">Try it</a>
       <a href="https://github.com/posix4e/cluck">GitHub</a>
     </nav>
   </div>
 
   <h1>Lean all the way down, inside a TEE.</h1>
   <p class="lede">cluck is an operating system written in <strong>Lean 4</strong> that boots in an AWS Nitro
-    Enclave or an Intel TDX trust domain with <strong>no Linux and no C library under it</strong>. A service
-    on it is a function from bytes to bytes. Everything that reads a byte from outside the machine is Lean,
-    and what the machine answers comes back with an attestation you can check.</p>
+    Enclave or an Intel TDX trust domain with <strong>no Linux and no C library under it</strong>. An app on
+    it is a Lean program, linked with the OS into one small image. Everything that reads a byte from outside
+    the machine is Lean, and what the machine answers comes back with an attestation that names that image.
+    The smallest app here is fifty lines; the largest is an Ethereum block builder.</p>
   <div class="actions">
-    <a class="button main" href="https://github.com/posix4e/cluck">Source on GitHub</a>
+    <a class="button main" href="#app">Put an app on it</a>
+    <a class="button" href="#examples">See the examples</a>
+    <a class="button" href="https://github.com/posix4e/cluck">Source on GitHub</a>
     <a class="button" href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">Threat model</a>
-    <a class="button" href="https://github.com/posix4e/cluck/blob/main/TODO.md">What is done, and what is not</a>
   </div>
 
   <div class="facts">
-    <div class="fact"><b>2 TEEs</b><span>AWS Nitro Enclaves and Intel TDX, each run on real hardware</span></div>
+    <div class="fact"><b>2 TEEs</b><span>AWS Nitro Enclaves and Intel TDX, on hardware of our own and on Google Cloud</span></div>
     <div class="fact"><b>108 functions</b><span>is the whole runtime compiled Lean was measured to need</span></div>
     <div class="fact"><b>Same bytes</b><span>the image builds twice to the same hash, from a clean clone too</span></div>
     <div class="fact"><b>~4 seconds</b><span>from starting QEMU to a TDX guest answering on TCP</span></div>
   </div>
 
   <section id="guest">
-    <div class="eyebrow">The guest</div>
+    <div class="eyebrow">The OS</div>
     <h2>What is in the machine, and what language it is in</h2>
     <p class="wide">The usual confidential VM is a Linux distribution with your program somewhere on top, and
-      its attestation measures all of it. Here the measured image is small enough to read: a service, the
+      its attestation measures all of it. Here the measured image is small enough to read: an app, the
       drivers and network stack it needs, and a Lean runtime cut down to what compiled Lean actually calls.
       C and assembly exist only underneath, and never interpret bytes that came from outside.</p>
     <div class="stack">
-      <div class="layer"><div><b>Service</b><span class="lang">Lean</span></div>
-        <span>A function from a request to a response. The demo answers <code>ping</code>, <code>random</code>,
-          <code>selftest</code> and an attestation over a nonce.</span></div>
+      <div class="layer"><div><b>App</b><span class="lang">Lean</span></div>
+        <span>Yours. The demo answers <code>ping</code>, <code>random</code>, <code>selftest</code> and an
+          attestation over a nonce; the <a href="#examples">examples</a> below go up to a block builder.</span></div>
       <div class="layer"><div><b>Network, TDX</b><span class="lang">Lean</span></div>
         <span>Ethernet, ARP and neighbour discovery, IPv4, IPv6, fragments, routes, TCP, UDP and a DNS
-          resolver, over a virtio device.</span></div>
+          resolver, over a virtio card or Google's.</span></div>
       <div class="layer"><div><b>Drivers, Nitro</b><span class="lang">Lean</span></div>
         <span>virtio-mmio, vsock, the attestation device, serial, the server loop.</span></div>
       <div class="layer"><div><b>Runtime</b><span class="lang">Lean, and Lean printed as C</span></div>
@@ -140,7 +145,7 @@
         <span>Closures, start-up and stopping; the boot stub and page tables on Nitro; the firmware calls and
           the TDX report call on TDX.</span></div>
     </div>
-    <div class="cards">
+    <div class="cards four">
       <div class="card"><span class="when">2026-11-15 · AWS Nitro</span><h3>A real enclave, verified off-host</h3>
         <p>The image CI built ran in a Nitro Enclave, not in debug mode. Its attestation document verified on
           another machine against the AWS root, with the measurements CI reproduced from source.</p></div>
@@ -148,9 +153,107 @@
         <p>Booted on Intel hardware under KVM. Concurrent TCP streams, IPv6, fragmented UDP and DNS were
           exercised against it, and the host's quoting service turned its report into a quote that Intel's
           DCAP library accepted.</p></div>
+      <div class="card"><span class="when">2026-11-24 · Google Cloud</span><h3>A trust domain on Compute Engine</h3>
+        <p>Google's firmware starts the image there and stays under it, trusted. It has no driver for the
+          machine's network card, so one was written in Lean, and a guest on it answered over the
+          Internet.</p></div>
       <div class="card"><span class="when">No Linux means</span><h3>The guest cannot be broken the way the host can</h3>
         <p>The enclave and the machine beside it share no kernel, no C library and no parser. One flaw is
           not enough to take both. The threat model says where that holds and where it does not.</p></div>
+    </div>
+  </section>
+
+  <section id="app">
+    <div class="eyebrow">An app on it</div>
+    <h2>An app is a Lean program, and the image is the app</h2>
+    <p class="wide">An app is a Lake package of its own that takes the OS as a dependency, pinned to a
+      commit, and has a <code>main</code>. The OS's scripts link it with the runtime and the drivers into
+      one file: a kernel image for a Nitro Enclave, an EFI application for a trust domain, a disk for
+      Compute Engine. Nothing is installed into a running machine and there is no second program in it,
+      so the attestation measures one file, and that file is the app.</p>
+    <p class="wide">On Nitro the OS brings the machine up, listens, and hands each connection's bytes to
+      the app. This is all the OS asks of it (<code>Kernel/Server.lean</code>), and the last line is the
+      demo's whole <code>main</code> (<code>OsMain.lean</code>):</p>
+<pre>require «silo-os» from git "https://github.com/posix4e/cluck" @ "&lt;commit&gt;"   -- in the app's lakefile
+
+/-- σ is what the app keeps while the machine runs, κ what it keeps for one connection. -/
+structure Service (σ κ : Type) where
+  /-- What a new connection starts with. -/
+  fresh : κ
+  /-- Bytes have arrived on a connection. Returns the app's state, the connection's
+  (or none to hang up on it), and the bytes to send back. -/
+  receive : σ → κ → ByteArray → IO (σ × Option κ × ByteArray)
+
+def main : IO UInt32 := run servicePort demo fun module => pure (.ok module)</pre>
+    <div class="two" style="margin-top:22px">
+      <div>
+        <h3>What the OS gives an app</h3>
+        <ul class="plain">
+          <li>The runtime compiled Lean stands on. What is proved about it and what is only tested is
+            written down.</li>
+          <li>In a Nitro Enclave: connections from the parent over vsock, the attestation document, and
+            random bytes from the Secure Module.</li>
+          <li>In a trust domain: whole Ethernet frames, and above them IPv4, IPv6, TCP, UDP and a DNS
+            resolver (<code>Kernel/Net/</code>), drivers for a virtio card and for Google's, and the TDX
+            report.</li>
+          <li><code>Secret.equal</code> and <code>Secret.select</code>, for comparing and choosing in time
+            no secret decides.</li>
+          <li>A build that comes out the same bytes twice, and tools that work out from the file alone
+            what its attestation will say: <code>scripts/build-eif</code> for an enclave's measurements,
+            <code>scripts/gce-measure</code> for RTMR1 on Compute Engine.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What it does not, today</h3>
+        <ul class="plain">
+          <li>No files, no processes and no threads. An app is one loop on one processor.</li>
+          <li>Nothing but Lean. C is not linked in beside an app; that is the point.</li>
+          <li>In a trust domain there is no shared server loop yet. The app owns its loop: frames from
+            the card, the TCP, its answers back. <code>TdxMain.lean</code>, 118 lines, is the one to
+            copy.</li>
+          <li>The runtime holds what was measured as needed and no more. An app that needs more brings
+            it, as the builder does; <code>evm/scripts/build-efi</code> shows what that took.</li>
+          <li>A TLS 1.3 client in Lean exists, in the builder's package (<code>evm/Tls/</code>), not in
+            the OS.</li>
+          <li>Nobody outside the project has reviewed any of it.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="examples">
+    <div class="eyebrow">Examples</div>
+    <h2>Three apps on it, small to large</h2>
+    <p class="wide">Each is a <code>main</code> over the same OS. They are here to be copied.</p>
+    <div class="cards">
+      <div class="card"><span class="when">Demo/ · 51 lines on Nitro, 118 in a trust domain</span>
+        <h3>The demo</h3>
+        <p>A framed request, a framed answer: <code>ping</code>, <code>random</code>, <code>selftest</code>
+          and an attestation over a nonce of the asker's. It is what ran in the real enclave and in the
+          first trust domain.</p>
+        <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/OsMain.lean">OsMain.lean</a>
+          <a href="https://github.com/posix4e/cluck/blob/main/TdxMain.lean">TdxMain.lean</a>
+          <a href="https://github.com/posix4e/cluck/blob/main/README.md#the-demo-protocol">its protocol</a></p></div>
+      <div class="card"><span class="when">FlatGce.lean · 99 lines · Google Cloud</span>
+        <h3>A web server on Google's network card</h3>
+        <p>A trial TCP written for speed, on the driver for Google's card, as a trust domain on Compute
+          Engine. Asked over the Internet it sent a megabyte in 0.22 to 0.30 seconds, and 4,000 requests
+          on 16 open connections all came back whole. It serves nothing anyone depends on.</p>
+        <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/FlatGce.lean">FlatGce.lean</a>
+          <a href="https://github.com/posix4e/cluck/blob/main/TODO.md#on-google-clouds-trust-domains">the record</a></p></div>
+      <div class="card big" id="evm"><span id="builder"></span><span class="when">evm/ · a package of its own · running now</span>
+        <h3>An Ethereum block builder</h3>
+        <p>The largest by far, and the reason the rest was pushed this hard. It checks Ethereum blocks and
+          builds them inside a trust domain, signs its bids with a key that never leaves the guest, and
+          sends them to relays itself over TLS written in Lean. Since 26 November 2026 it bids from a
+          trust domain on Google Cloud in nearly every slot, and on 28 November a block built there, 26513991,
+          was proposed (paid for, as its page says). It is an app like the other two: a package that
+          takes the OS as a dependency, and the OS does not depend on it.</p>
+        <p class="links"><a href="builder.html">The builder, explained</a>
+          <a href="live.html">Check the running one in your browser</a>
+          <a href="send.html">Send it a transaction only it can read</a>
+          <a href="ethereum.html">Its first days, on one machine</a>
+          <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">The report</a></p></div>
     </div>
   </section>
 
@@ -160,7 +263,8 @@
     <p class="wide">A request can carry 32 bytes of the asker's choosing. The response then comes with a TDX
       report whose <code>REPORTDATA</code> is <code>SHA-256(challenge ‖ request) ‖ SHA-256(response)</code>,
       and the host's quoting service signs that into a quote. Whoever checks the quote learns that a trust
-      domain with those measurements gave this response to this request, after the challenge was chosen.</p>
+      domain with those measurements gave this response to this request, after the challenge was chosen.
+      That holds for any app, since the measurements are of the one file the app is.</p>
     <p class="wide">The repository has a page that does the checking in the browser: Intel's signatures from
       the quote up to Intel's SGX root key, the signer of the quoting enclave, the debug attribute, and the
       two hashes computed locally. The server it talks to is treated as the adversary it is.</p>
@@ -170,9 +274,9 @@
         <img src="demo-light.png" width="1728" height="2356" loading="lazy"
              alt="The demo page after a block with a false state root was sent to the TDX guest: the block is rejected, and ten checks of the TDX quote pass in the browser.">
       </picture>
-      <figcaption>The demo page from <code>evm/demo/</code>. A chain whose last block claims a state root that
-        executing it does not give was sent to the guest. It rejected the block, and the rejection itself is
-        what the quote covers.</figcaption>
+      <figcaption>The demo page of the Ethereum example, from <code>evm/demo/</code>. A chain whose last block
+        claims a state root that executing it does not give was sent to the guest. It rejected the block, and
+        the rejection itself is what the quote covers.</figcaption>
     </figure>
     <div class="note"><strong>What the browser check leaves out:</strong> it does not ask Intel whether the
       processor's firmware is current or a certificate revoked, and the measurements are compared with ones
@@ -180,169 +284,9 @@
       booting it on a TDX host of your own.</div>
   </section>
 
-  <section id="evm">
-    <div class="eyebrow">An experiment on top</div>
-    <h2>Ethereum blocks as the service: checked, and now built</h2>
-    <p class="wide">The service in <code>evm/</code> is <a href="https://github.com/skbaek/jaune">Jaune</a>, an
-      executable specification of the EVM written in Lean by someone else, for proofs. Linked against this
-      runtime it becomes a machine that takes blocks, re-executes every transaction, and refuses a block
-      unless the state root comes out as its header claims. The aim is a block builder: the one piece of
-      Ethereum's block market that is run in trust domains today, there on a Linux virtual machine, here
-      with no Linux under it.</p>
-
-    <div class="two">
-      <div>
-        <h3>Running today, in TDX</h3>
-        <p>Five chains from Ethereum's own test suite, each with its whole starting state in the request.
-          Every answer is the fixture's tip hash and state root, byte for byte, as a process on Lean's
-          runtime, as a process on the minimal runtime, and as a TDX guest.</p>
-        <div class="table"><table>
-          <tr><th>Test chain</th><th class="n">Blocks</th><th class="n">Gas</th><th class="n">In the TDX guest</th></tr>
-          <tr><td>highGasUsage</td><td class="n">11</td><td class="n">0.23M</td><td class="n">20 ms</td></tr>
-          <tr><td>DelegateCallSpam</td><td class="n">1</td><td class="n">8M</td><td class="n">600 ms</td></tr>
-          <tr><td>walletReorganizeOwners</td><td class="n">259</td><td class="n">38M</td><td class="n">3.1 s</td></tr>
-          <tr><td>ShanghaiLove</td><td class="n">1</td><td class="n">4.5M</td><td class="n">110 ms</td></tr>
-        </table></div>
-      </div>
-      <div>
-        <h3>Blocks of the real chain, in the guest</h3>
-        <p>Mainnet's state cannot be sent whole, so a request carries a witness instead: the trie nodes on
-          the paths to what the block touches. The guest checks them against the parent's state root,
-          executes, and recomputes the root. Anything the block read that the witness did not prove is
-          answered with "no verdict", never with a guess. (That sentence was wrong until 21 November 2026:
-          a contract's call to an account the witness left out went unnoticed, and a valid block could be
-          answered invalid. It was found when the node refused a block the guest had built, and it is
-          closed and tested on real blocks now.)</p>
-        <p id="mainnet">On 20 November 2026, 100 consecutive mainnet blocks (26458315 to 26458414, up to
-          625 transactions and 60M gas, requests of 2 to 22 MB) were put to the TDX guest, each with a
-          witness from a reth node. All 100 came back valid with the block hash and state root the node
-          reports. The first time through, a block took 10.8 seconds at the median. After a day of
-          rewrites (one step of the pairing check that zero-knowledge proofs use, the recovery of senders
-          from signatures, the check of jump destinations, the reading of witnesses, and an interpreter
-          that copied all of a contract's memory at every write to it) it takes 3.0, between 0.4 and 19.
-          A relay needs about 3.</p>
-      </div>
-    </div>
-
-    <h3 id="builder">Building blocks: four are on mainnet</h3>
-    <p class="wide"><strong>The builder now has <a href="builder.html">a page of its own</a></strong>, with
-      what runs today: since 26 November 2026 it bids from a trust domain on Google Cloud in every slot, and
-      on 28 November a block built there, 26513991, was proposed (paid for, like the three below). What
-      follows here is the record of its first days, on one machine.</p>
-    <p class="wide">Since 21 November 2026 the guest also builds. Each slot, a program on the host hands it
-      the transactions pending in public and proofs of the state they touch. The guest orders them by what
-      they pay the proposer, runs them, throws out any that read something the proofs do not cover, and
-      answers with a block header and a bid for it, signed with a key it drew when it started and that
-      never leaves it. It is told how long it has, and ends the block with what is in it when that is up.
-      Each block goes first to the node's own validator, which is the code relays run on a builder's
-      block.</p>
-    <p class="wide"><strong>Mainnet block 26463293</strong> (21 November 2026, 11:50:59 UTC, hash
-      <code>0xb24cccb2…b509382b</code>, extra data <code>cluck</code>) was built this way inside the TDX
-      guest and signed by the guest's key. It went to four relays seven seconds before its slot; all four
-      took it, the proposer chose it, and Flashbots, Aestus and Titan list it as delivered under that key.
-      Kept with it is an Intel-signed quote that covers the exact request the guest was sent and the exact
-      reply it gave, the key and signature included, made after the block's parent existed. It won because
-      0.02 ETH was paid to the proposer on top, by a transaction signed outside the guest: the next bid was
-      0.0076 ETH, and what the block's own transactions paid was 0.0001.</p>
-    <p class="wide"><strong>Mainnet block 26465583</strong> (21 November 2026, 19:31:11 UTC, hash
-      <code>0x7e4a7ada…b4eb94a9</code>, extra data <code>cluck</code>) goes further. Its last transaction
-      was sealed, in the format of RFC 9180, to a key the guest drew when it started, and was handed to
-      the host as 161 bytes the host could not read. The guest opened it, built it into a block with the
-      second engine below, and posted the block to four relays itself, over TLS 1.3 written in Lean and
-      sitting in the image, to relays and under roots that are part of what the image's measurement
-      covers. The host carried the packets and was told only that one sealed transaction had gone in
-      and that the four relays had said yes. Every frame that crossed the guest's network was written
-      down and searched for the transaction and its signature, and they were not there. Flashbots,
-      Aestus and Titan list the block as delivered under the guest's builder key, and that key had been
-      asked for with an Intel-signed quote two blocks before. It won, like the first, because 0.02 ETH
-      was paid to the proposer on top.</p>
-    <p class="wide"><strong>Mainnet block 26470277</strong> (22 November 2026, 11:12:23 UTC, hash
-      <code>0x346e9070…e6f5281e</code>, extra data <code>cluck</code>) closes what the second left
-      open. There the host had to prove the sender's account to the guest, and so knew whose
-      transaction it was carrying. Here the sender sealed the proofs in with the transaction, a call
-      to a contract from an account of its own, 16 KB in all. The guest, which holds none of the
-      chain's state, was shown each new block with that block's witness, checked it, and brought the
-      proofs forward itself. The host was asked nothing about the account or the storage the call
-      reads. Everything the host
-      handled, 20 MB of it, was searched for the transaction, its signature, the account's address
-      and the storage slot, and none was there. Ultra Sound and Titan list the block as delivered
-      under the guest's builder key. The 0.02 ETH that won the slot came from a different account,
-      in the open.</p>
-    <p class="wide"><strong>An hour of bids, unpaid</strong> (22 November 2026). The guest now builds
-      for a slot again and again until half a second before it, not once when the parent arrives, and
-      sends each better block to the relays itself. Over 300 consecutive slots it sent 1,432 blocks
-      to Flashbots, Ultra Sound, Aestus and Titan with nothing paid on top. A node's validator, the
-      code relays run, judged every one valid afterwards, and no relay refused one. None was chosen:
-      a block of ours paid a third of what the chosen block paid, at the median, and never more. The
-      reason is measured too. Of the transactions in the blocks that were chosen, four in ten had ever
-      been public, carrying a third of a block's fees at the median and a tenth of all the fees paid;
-      of that public part ours held nine tenths of what
-      had appeared a second or more before the slot. The rest of a winning block is transactions sent
-      to builders in private, which this builder has none of.</p>
-    <p class="wide"><strong>A thousand slots in a row</strong> (22 November 2026, blocks 26472890 to
-      26473889), with the guest building all through each slot and sending to a stand-in for the
-      relay on the same machine. It was never restarted. It sent 6,532 blocks; the validator judged
-      every one valid, every signature checked, and none arrived after its slot had begun. Two slots
-      had no block, both because the block before them came too late to build on in time; and one
-      block of the 6,532 never reached the stand-in, because the host took three seconds to answer
-      the guest's connection, as the recorded frames show. This is the line the earlier runs below
-      did not reach, moved from two seconds before the slot to its start.</p>
-    <p class="wide">Over 1,300 consecutive mainnet slots in the TDX guest, 1,045 blocks were built. The
-      validator judged all 1,045 valid and every signature checked from outside. The other 255 slots were
-      lost in one stretch to a fault in the host program after the chain replaced a block, and one block
-      came back after its slot had begun. A second run built 765 more, all valid and none late, and lost 24
-      slots to another fault in the host program. The line set beforehand, 1,000 slots in a row each with
-      a valid block two seconds early, was not reached: in 1,810 blocks none was wrong, and every break
-      but the one late block was a slot with no block.</p>
-
-    <p class="wide"><strong>A second engine, written for speed.</strong> Jaune was written to be proved
-      about, and it is slow. Beside it in the image there is now an engine of this project's own, in Lean,
-      that holds a 256-bit number in four machine words and undoes a failed call from a journal. It is
-      held to Jaune and to Ethereum's own tests, not proved: it passes all 4,723 files of the chain tests
-      for Prague, Osaka and the forks since, accepting every block it should and refusing every one of the
-      3,575 it should (the first run found two faults no mainnet block had met); on 121 blocks of mainnet
-      it reproduces every commitment in the block's own header, the state root among them; it passes the
-      same tests of short and wrong witnesses; and
-      over 150 slots in the TDX guest the block it built and signed was, byte for byte, the block Jaune
-      built. Checking a mainnet block takes it 1.1 seconds at the median where Jaune takes 2.6 (as a
-      process on the guest's runtime), and building a slot's block in the guest takes at most a third of
-      the time on the slots that were slowest. With its gas cap raised from 8M to 30M it still had every
-      block ready 3.6 seconds early, and the blocks were no bigger for it: what is pending in public is
-      small.</p>
-
-    <div class="note"><strong>What this is not, yet:</strong> one block is one block, and it was paid
-      for: the builder cannot win a slot on what its blocks earn. The payment was signed on the host, so
-      money and the key that moves it sit outside the trust domain. The request, reply and quote for the
-      block are kept but not published here yet. The second and third blocks each kept one transaction from the host, once, and both transactions were this
-      project's own. In the second the host still learned which account the transaction touched,
-      because the host proved the state. In the third the sender sealed the proofs in with the
-      transaction, and the guest kept them good by following the chain itself, block by block; the
-      host was told nothing of what the transaction touches. In both, sender and host were one
-      program on one machine playing two parts, and what was searched is what the host's part
-      handled. The guest checks that each block it is shown follows from the one before, not that it
-      is the chain validators agreed on. Either way the host learns the length of what was
-      sealed to the nearest 16 KB, when it came, and how long the block took to build; and the relay
-      sees the whole block, as from any builder. The relays also publish, for every bid they are
-      sent, its hash, the gas it used, what it pays and how many transactions it holds. So whether a
-      hidden transaction went into a block, and how much gas it used, can be read off a relay by
-      anyone who knows what else was in the block, as the host does. What stays hidden is what the
-      transaction is: who sent it, to what, and with what data. A host that works at it can go
-      further: it chooses the block's other transactions, so it can put its own after a hidden one,
-      built to fail if a given contract was touched, and read from the relay's figures whether they
-      failed. Sealing keeps a transaction from a host that carries and watches, and from everyone
-      else; it does not keep what the transaction does from a host that sets out to find it, and no
-      rule inside the guest would. The TLS, the sealing and the certificate checks behind
-      it are tested against OpenSSL, not proved and not reviewed by anyone else. Certificates are
-      judged at a date the host supplies, since the guest has no clock that knows one. Its signing is written to take the same time
-      whatever the key and was checked in the places looked at, not proved. As a checker, one block in a
-      hundred still takes 19 seconds and a hostile block can hold the machine for a long time. Three fast
-      paths and one correction in the EVM it runs are tested against the specification, not proved equal
-      to it. The shortcuts already taken are listed in the repository, not here.</div>
-  </section>
-
   <section id="build">
     <div class="eyebrow">Try it</div>
-    <h2>Build the guest and boot it</h2>
+    <h2>Build the guest and boot it, then one of your own</h2>
     <p class="wide">The development image runs under QEMU's emulated processor anywhere; the TDX image needs
       an Intel TDX host. Lean is pinned by the repository.</p>
 <pre>git clone https://github.com/posix4e/cluck &amp;&amp; cd cluck
@@ -351,17 +295,24 @@ scripts/build-efi dev &amp;&amp; scripts/run-efi dev          # the OS and its d
 export SILO_TDVF=/path/to/OVMF.fd                      # the patched firmware, see TDX.md
 scripts/build-efi tdx &amp;&amp; scripts/run-efi tdx          # in a trust domain
 
-cd evm                                                 # the block validator
+cd evm                                                 # the largest example, the block builder
 scripts/build-efi tdx &amp;&amp; scripts/run-fixtures tdx     # five test chains, in TDX
 demo/server.py                                         # the page in the picture above</pre>
-    <p class="wide" style="margin-top:14px">Details, including the firmware the TDX target needs, are in
+    <p class="wide" style="margin-top:18px">An app of your own goes in its own package, beside its own
+      <code>main</code>, and is built with the OS's scripts from there. For a Nitro Enclave:</p>
+<pre>lake build my-service mkimage mini-print
+.lake/packages/silo-os/scripts/build-bare my-service                         # the kernel image
+.lake/packages/silo-os/scripts/build-eif my-service "silo.heartbeat=3:9000"  # the enclave file and its measurements</pre>
+    <p class="wide" style="margin-top:14px">For a trust domain, <code>evm/</code> is the worked example of a
+      package beside the OS with a build script of its own. Details, including the firmware the TDX target
+      needs, are in <a href="https://github.com/posix4e/cluck/blob/main/README.md#building-on-it">README.md</a>,
       <a href="https://github.com/posix4e/cluck/blob/main/TDX.md">TDX.md</a> and
       <a href="https://github.com/posix4e/cluck/blob/main/evm/README.md">evm/README.md</a>.</p>
   </section>
 
   <footer>
     cluck is licensed under the GNU Affero General Public License, version 3. This page describes the
-    repository as of 20 November 2026; <a href="https://github.com/posix4e/cluck/blob/main/TODO.md">TODO.md</a>
+    repository as of 29 November 2026; <a href="https://github.com/posix4e/cluck/blob/main/TODO.md">TODO.md</a>
     is the record that is kept current.
   </footer>
 </main>

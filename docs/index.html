@@ -106,7 +106,7 @@
     Enclave or an Intel TDX trust domain with <strong>no Linux and no C library under it</strong>. An app on
     it is a Lean program, linked with the OS into one small image. Everything that reads a byte from outside
     the machine is Lean, and what the machine answers comes back with an attestation that names that image.
-    The smallest app here is fifty lines; the largest is an Ethereum block builder.</p>
+    The smallest app here is forty lines; the largest is an Ethereum block builder.</p>
   <div class="actions">
     <a class="button main" href="#app">Put an app on it</a>
     <a class="button" href="#examples">See the examples</a>
@@ -171,20 +171,29 @@
       one file: a kernel image for a Nitro Enclave, an EFI application for a trust domain, a disk for
       Compute Engine. Nothing is installed into a running machine and there is no second program in it,
       so the attestation measures one file, and that file is the app.</p>
-    <p class="wide">On Nitro the OS brings the machine up, listens, and hands each connection's bytes to
-      the app. This is all the OS asks of it (<code>Kernel/Server.lean</code>), and the last line is the
-      demo's whole <code>main</code> (<code>OsMain.lean</code>):</p>
-<pre>require «silo-os» from git "https://github.com/posix4e/cluck" @ "&lt;commit&gt;"   -- in the app's lakefile
+    <p class="wide">The OS brings the machine up, listens, and hands each connection's bytes to the app.
+      What the app writes is a <code>Service</code>: what it keeps while the machine runs, what it keeps
+      for one connection, and the bytes it answers with. It never sees a frame, a segment or an address.
+      This is the service and the <code>main</code> of the smallest app here,
+      <a href="https://github.com/posix4e/cluck/tree/main/examples/hello"><code>examples/hello</code></a>,
+      which greets whoever sends it a name and counts them:</p>
+<pre>/-- The service. The bytes of a name go back as they came: nothing here takes them for text. -/
+def hello : Service Nat ByteArray where
+  fresh := .empty
+  receive greeted held bytes := do
+    let (names, rest) := lines (held ++ bytes)
+    if rest.size &gt; longest || names.any (·.size &gt; longest) then return (greeted, none, .empty)
+    let mut greeted := greeted
+    let mut reply := ByteArray.empty
+    for name in names do
+      greeted := greeted + 1
+      reply := reply ++ "hello, ".toUTF8 ++ name ++ s!". That makes {greeted}.\n".toUTF8
+    return (greeted, some rest, reply)
 
-/-- σ is what the app keeps while the machine runs, κ what it keeps for one connection. -/
-structure Service (σ κ : Type) where
-  /-- What a new connection starts with. -/
-  fresh : κ
-  /-- Bytes have arrived on a connection. Returns the app's state, the connection's
-  (or none to hang up on it), and the bytes to send back. -/
-  receive : σ → κ → ByteArray → IO (σ × Option κ × ByteArray)
-
-def main : IO UInt32 := run servicePort demo fun module => pure (.ok module)</pre>
+def main : IO UInt32 := Net.serve 5005 hello 0</pre>
+    <p class="wide" style="margin-top:14px"><code>Net.serve</code> is for a trust domain, over TCP;
+      <code>Kernel.run</code> takes the same <code>Service</code> in a Nitro Enclave, over vsock. The
+      image of this app is about 300 KB.</p>
     <div class="two" style="margin-top:22px">
       <div>
         <h3>What the OS gives an app</h3>
@@ -208,9 +217,9 @@ def main : IO UInt32 := run servicePort demo fun module => pure (.ok module)</pr
         <ul class="plain">
           <li>No files, no processes and no threads. An app is one loop on one processor.</li>
           <li>Nothing but Lean. C is not linked in beside an app; that is the point.</li>
-          <li>In a trust domain there is no shared server loop yet. The app owns its loop: frames from
-            the card, the TCP, its answers back. <code>TdxMain.lean</code>, 118 lines, is the one to
-            copy.</li>
+          <li>On Google Cloud the shared loop does not serve yet. It takes frames through firmware, and
+            Google's firmware has no driver for its card. The web server and the builder there have loops
+            of their own over the OS's driver for it.</li>
           <li>The runtime holds what was measured as needed and no more. An app that needs more brings
             it, as the builder does; <code>evm/scripts/build-efi</code> shows what that took.</li>
           <li>A TLS 1.3 client in Lean exists, in the builder's package (<code>evm/Tls/</code>), not in
@@ -223,10 +232,17 @@ def main : IO UInt32 := run servicePort demo fun module => pure (.ok module)</pr
 
   <section id="examples">
     <div class="eyebrow">Examples</div>
-    <h2>Three apps on it, small to large</h2>
+    <h2>Four apps on it, small to large</h2>
     <p class="wide">Each is a <code>main</code> over the same OS. They are here to be copied.</p>
     <div class="cards">
-      <div class="card"><span class="when">Demo/ · 51 lines on Nitro, 118 in a trust domain</span>
+      <div class="card"><span class="when">examples/hello · 40 lines · start here</span>
+        <h3>Hello</h3>
+        <p>A package of its own beside the OS, as yours would be: one file of Lean, a package file and a
+          test that boots the image and greets it. Send it a name and it answers, under an emulator
+          anywhere or in a trust domain.</p>
+        <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/examples/hello/Main.lean">Main.lean</a>
+          <a href="https://github.com/posix4e/cluck/blob/main/examples/hello/README.md">how to build and copy it</a></p></div>
+      <div class="card"><span class="when">Demo/ · both TEEs</span>
         <h3>The demo</h3>
         <p>A framed request, a framed answer: <code>ping</code>, <code>random</code>, <code>selftest</code>
           and an attestation over a nonce of the asker's. It is what ran in the real enclave and in the
@@ -247,7 +263,7 @@ def main : IO UInt32 := run servicePort demo fun module => pure (.ok module)</pr
           builds them inside a trust domain, signs its bids with a key that never leaves the guest, and
           sends them to relays itself over TLS written in Lean. Since 26 November 2026 it bids from a
           trust domain on Google Cloud in nearly every slot, and on 28 November a block built there, 26513991,
-          was proposed (paid for, as its page says). It is an app like the other two: a package that
+          was proposed (paid for, as its page says). It is an app like the others: a package that
           takes the OS as a dependency, and the OS does not depend on it.</p>
         <p class="links"><a href="builder.html">The builder, explained</a>
           <a href="live.html">Check the running one in your browser</a>
@@ -298,15 +314,17 @@ scripts/build-efi tdx &amp;&amp; scripts/run-efi tdx          # in a trust domai
 cd evm                                                 # the largest example, the block builder
 scripts/build-efi tdx &amp;&amp; scripts/run-fixtures tdx     # five test chains, in TDX
 demo/server.py                                         # the page in the picture above</pre>
-    <p class="wide" style="margin-top:18px">An app of your own goes in its own package, beside its own
-      <code>main</code>, and is built with the OS's scripts from there. For a Nitro Enclave:</p>
-<pre>lake build my-service mkimage mini-print
-.lake/packages/silo-os/scripts/build-bare my-service                         # the kernel image
-.lake/packages/silo-os/scripts/build-eif my-service "silo.heartbeat=3:9000"  # the enclave file and its measurements</pre>
-    <p class="wide" style="margin-top:14px">For a trust domain, <code>evm/</code> is the worked example of a
-      package beside the OS with a build script of its own. Details, including the firmware the TDX target
-      needs, are in <a href="https://github.com/posix4e/cluck/blob/main/README.md#building-on-it">README.md</a>,
-      <a href="https://github.com/posix4e/cluck/blob/main/TDX.md">TDX.md</a> and
+    <p class="wide" style="margin-top:18px">An app of your own starts as a copy of the smallest one:</p>
+<pre>cd examples/hello
+../../scripts/build-efi dev hello &amp;&amp; ../../scripts/run-efi dev hello    # the machine, emulated
+echo world | nc -N 127.0.0.1 5005                                        # from a second terminal
+./test                                                                   # or let its test do the talking</pre>
+    <p class="wide" style="margin-top:14px">Its
+      <a href="https://github.com/posix4e/cluck/blob/main/examples/hello/README.md">README</a> says how to
+      move it out of the repository and what it leaves out. For a Nitro Enclave, and for the firmware the
+      TDX target needs, see
+      <a href="https://github.com/posix4e/cluck/blob/main/README.md#building-on-it">README.md</a>,
+      <a href="https://github.com/posix4e/cluck/blob/main/TDX.md">TDX.md</a> and, for the largest example,
       <a href="https://github.com/posix4e/cluck/blob/main/evm/README.md">evm/README.md</a>.</p>
   </section>
 

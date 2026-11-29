@@ -10,6 +10,24 @@ On 2026-11-18 the TDX EFI image booted on Intel hardware under Linux
 The development EFI profile ran under QEMU TCG on an Arm Mac. The hardware
 image refused to start in ordinary emulation.
 
+- **One loop for any service, and the smallest app on it** (2026-11-29). What the demo did for itself
+  on this target (frames from the card, the network, each TCP connection's bytes to the service) is now
+  `Kernel/Net/Serve.lean`, and takes the same `Kernel.Service` the Nitro target's loop does
+  (`Kernel/Service.lean`, moved out of `Kernel/Server.lean` so that neither target brings the other's
+  devices into an image). `TdxMain.lean` is the demo on it, and `examples/hello/` is a forty-line app in
+  a package of its own with a test, to be copied. `scripts/run-efi` now looks for an image under the
+  directory it is run from before the OS's.
+  - Run: the demo's two tests (`scripts/test-efi`, `scripts/test-efi-ipv6`) and the app's (`./test`),
+    each under the emulator and in a trust domain on the machine here, and the OS's process tests. All
+    passed.
+    The app was also copied out of the repository, with the OS taken from git at a pinned commit as its
+    README says: it built and passed its test under the emulator, and its image was the same bytes as
+    the one built beside the OS (`42a7e3df…5437655f`, the development profile).
+  - Not run: the Nitro image, which the move of `Service` touches only by an import; `evm/`, which
+    uses none of this.
+  - Not done: the loop takes frames through firmware, so it does not serve on Compute Engine, where
+    firmware has no driver for the card. The web server and the builder there have loops of their own
+    over `Kernel/Net/Gvnic.lean`. The app has no attestation of its answers; the demo shows how.
 - IPv4 hardware tests exercised concurrent TCP streams, the maximum 65,536-byte
   demo payload, random data, the reference self-test digest, half-close, rejection of
   invalid frame lengths, UDP echo and an 8,032-byte fragmented UDP datagram.

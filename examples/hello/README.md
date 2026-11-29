@@ -45,10 +45,11 @@ Copy this directory anywhere, and in `lakefile.lean` take the OS from git, pinne
 what is pinned is part of what the image measures:
 
 ```
-require «silo-os» from git "https://github.com/posix4e/cluck" @ "<commit>"
+require «silo-os» from git "https://github.com/posix4e/cluck" @ "<the commit's hash, all 40 characters>"
 ```
 
-The OS's scripts are then under `.lake/packages/silo-os/scripts/`. Change `Main.lean`: the service's
+The OS's scripts are then under `.lake/packages/silo-os/scripts/` (`test` names the one it runs).
+Change `Main.lean`: the service's
 two types and its `receive` are the whole of what there is to write.
 
 ## What this does not have

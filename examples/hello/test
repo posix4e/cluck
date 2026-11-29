@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Boots the hello image and greets it: two connections, a name sent in two pieces, a line too long.
+
+    ./test [dev|tdx]                    (from examples/hello, after ../../scripts/build-efi dev hello)
+
+`dev` runs under QEMU's emulated processor anywhere; `tdx` needs an Intel TDX host and its firmware,
+as ../../TDX.md says."""
+import os, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+
+mode = sys.argv[1] if len(sys.argv) > 1 else "dev"
+if mode not in ("dev", "tdx"): sys.exit(__doc__)
+here = Path(__file__).resolve().parent
+
+def lines(sock, count):
+    """The next `count` lines the machine sends."""
+    got = b""
+    while got.count(b"\n") < count:
+        more = sock.recv(4096)
+        if not more: raise RuntimeError(f"hung up after {got!r}")
+        got += more
+    return got
+
+with socket.socket() as reserved:
+    reserved.bind(("127.0.0.1", 0))
+    port = reserved.getsockname()[1]
+with tempfile.TemporaryDirectory() as tmp:
+    log = Path(tmp) / "serial.log"
+    with log.open("wb") as output:
+        vm = subprocess.Popen([here / "../../scripts/run-efi", mode, "hello"], cwd=here,
+                              env={**os.environ, "SILO_HOST_PORT": str(port)},
+                              stdout=output, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 90
+            while True:
+                if vm.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("the machine did not come to serve")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=1) as first:
+                        first.sendall(b"world\n")
+                        said = lines(first, 1)
+                    # A try before the machine was up may have reached it after all, so the count starts
+                    # from whatever this greeting says.
+                    assert said.startswith(b"hello, world. That makes ") and said.endswith(b".\n"), said
+                    n = int(said[len(b"hello, world. That makes "):-2])
+                    break
+                except (OSError, RuntimeError):
+                    time.sleep(0.2)
+            # Two connections at once. The count is the machine's and a line half sent is its connection's.
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as a, \
+                 socket.create_connection(("127.0.0.1", port), timeout=5) as b:
+                a.sendall(b"Ada Love")
+                b.sendall(b"Grace\n")
+                assert lines(b, 1) == b"hello, Grace. That makes %d.\n" % (n + 1)
+                a.sendall(b"lace\nEmmy\n")
+                assert lines(a, 2) == b"hello, Ada Lovelace. That makes %d.\nhello, Emmy. That makes %d.\n" % (n + 2, n + 3)
+            # A line longer than it will hold: hung up on, and the machine carries on.
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as long:
+                long.sendall(b"x" * 300)
+                assert long.recv(16) == b""
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as last:
+                last.sendall(b"again\n")
+                assert lines(last, 1) == b"hello, again. That makes %d.\n" % (n + 4)
+            print("hello passed: a greeting, two connections at once, a name in two pieces, a line too long.")
+        except BaseException:
+            sys.stderr.write(log.read_text(errors="replace"))
+            raise
+        finally:
+            if vm.poll() is None: vm.terminate()
+            try: vm.wait(timeout=8)
+            except subprocess.TimeoutExpired: vm.kill()

@@ -42,10 +42,15 @@ case "$mode" in
     devices=disable-legacy=on,iommu_platform=on ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
-out="$root/.lake/build/efi/$mode"
 name=${2:-tdx-os}
 [[ "$name" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "run-efi: invalid executable name" >&2; exit 2; }
-if [[ "$name" != tdx-os ]]; then out="$out/$name"; fi
+# An app in a package of its own is built under that package's directory. So the image is looked for
+# under the directory this is run from, and then under the OS.
+for base in "$PWD" "$root"; do
+  out="$base/.lake/build/efi/$mode"
+  if [[ "$name" != tdx-os ]]; then out="$out/$name"; fi
+  [[ -r "$out/BOOTX64.EFI" ]] && break
+done
 [[ -r "$out/BOOTX64.EFI" ]] || { echo "run-efi: build the $mode image with scripts/build-efi $mode $name first" >&2; exit 2; }
 port=${SILO_HOST_PORT:-5005}
 if [[ ! "$port" =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then

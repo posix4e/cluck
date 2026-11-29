@@ -76,15 +76,18 @@ each, and what is only tested, is in [TODO.md](TODO.md).
 - `DemoSim.lean`: the service over stdin and stdout. `RtTest.lean`, `BigTest.lean`: the self-test and the
   big-number test, printed.
 - `DemoTest.lean`: pure tests. `SimTest.lean`: drives a running service over its pipes.
-- `Kernel/Server.lean`: bringing a machine up and serving a service.
+- `Kernel/Service.lean`: what a service is, to either kind of machine. `Kernel/Server.lean`: bringing a
+  Nitro machine up and serving one over vsock.
 - `Kernel/Efi.lean`: what the TDX target asks of the machine: whole Ethernet frames in and out, the device's
   address, a clock, and a TDX report. `Kernel/Net/`: the network above that. `Internet.lean` (Ethernet, ARP,
   neighbor discovery, IPv4, IPv6, ICMP echo, UDP and the framing of TCP), `Fragment.lean` (reassembly, and
   UDP too long for one frame), `Route.lean` (the next hop for a connection made from here), `Tcp.lean`,
   `Dns.lean` (a resolver), `Address.lean`. `NetInternetTest.lean`, `NetTcpTest.lean`, `NetRouteTest.lean`,
   `NetDnsTest.lean`: their tests, which run as processes.
-- `TdxMain.lean`: the demo service as a whole machine on the TDX target. `DnsProbe.lean`: a machine that
-  makes one DNS lookup, for trying the outbound path.
+- `Kernel/Net/Serve.lean`: serving a service over TCP on the TDX target, from the card to the connection.
+  `TdxMain.lean`: the demo service on it, a whole machine. `DnsProbe.lean`: a machine that makes one DNS
+  lookup, for trying the outbound path.
+- `examples/hello/`: the smallest app, in a package of its own with a test and a README: the one to copy.
 - `Ask.lean`: the parent's client, one request at a time. `Relay.lean`: reaching a service through a
   command's pipes, shared by the two.
 - `verify/`: the program that decides, off the host, whether an attestation document is to be believed, the
@@ -212,8 +215,22 @@ require «silo-os» from git "https://github.com/posix4e/cluck" @ "<commit>"
 
 (`evm/` is in this repository and takes it by path instead: `require «silo-os» from ".."`.)
 
-It imports `Kernel` and hands `Kernel.serve` a `Kernel.Service`; `OsMain.lean` is the whole of it for the
-demo. The scripts find the OS's own files beside themselves, so they are run from the project's directory:
+What it writes is a `Kernel.Service` (`Kernel/Service.lean`): what it keeps, what it keeps for one
+connection, and the bytes it answers with. The scripts find the OS's own files beside themselves, so they
+are run from the project's directory.
+
+For a trust domain it hands the service to `Kernel.Net.serve` (`Kernel/Net/Serve.lean`), which listens on a
+TCP port. [`examples/hello/`](examples/hello/README.md) is a whole app that does, forty lines in a package
+of its own, with a test; copy it. Its image is built and run like this, under an emulator anywhere and in a
+trust domain on a TDX host:
+
+```
+.lake/packages/silo-os/scripts/build-efi dev my-service
+.lake/packages/silo-os/scripts/run-efi dev my-service
+```
+
+For a Nitro Enclave it hands the service to `Kernel.run` (`Kernel/Server.lean`), which listens on a vsock
+port; `OsMain.lean` is the whole of it for the demo:
 
 ```
 lake build my-service mkimage mini-print

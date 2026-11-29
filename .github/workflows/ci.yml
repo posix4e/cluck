@@ -239,6 +239,14 @@ jobs:
           scripts/build-efi dev
           scripts/test-efi
           scripts/test-efi-ipv6
+      # An app in a package of its own, on the same loop the demo is served by (Kernel/Net/Serve.lean):
+      # both profiles built from its directory, and the development one booted and greeted.
+      - name: The smallest app, in a package of its own
+        run: |
+          cd examples/hello
+          ../../scripts/build-efi tdx hello
+          ../../scripts/build-efi dev hello
+          ./test
       # Every image is built in three shapes (scripts/build-bare): an ELF file for a PVH loader; a Linux
       # kernel image, which is what a Nitro Enclave is given, entered here the way QEMU's BIOS-era loader
       # does, through its 32-bit entry; and the same image entered through its 64-bit entry.

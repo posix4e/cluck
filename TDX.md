@@ -62,7 +62,7 @@ Port 5005 accepts the existing length-prefixed demo protocol over TCP and
 echoes one datagram per request over UDP. Both forwards bind to loopback.
 `SILO_HOST_PORT` changes the host port for both protocols. The guest’s static
 addresses are `10.0.2.15` and `fec0::15`, the development network’s guest
-addresses. Set `Internet.Config` in `TdxMain.lean` when building for another
+addresses. Set `Internet.Config` in `Kernel/Net/Serve.lean` when building for another
 network. `SILO_NET_SOCKET=/path/to/link.sock` selects a QEMU UNIX stream Ethernet
 backend for a point-to-point link. The IPv6 integration test drives that link.
 
@@ -158,8 +158,10 @@ authenticated network session. [Intel DCAP quoting library](https://download.01.
   endpoint when the Ethernet destination is the router.
 - `Kernel.Net.Tcp` exposes connection, stream data, half-close and close events.
   Its send and timer operations return wire segments for the Internet layer.
-  Address and port keys distinguish independent connections. `TdxMain.lean`
-  shows how to drive the stack and maintain one demo decoder per TCP stream.
+  Address and port keys distinguish independent connections.
+  `Kernel/Net/Serve.lean` drives the stack for any service and keeps what the
+  service keeps for each TCP stream; `TdxMain.lean` is the demo on it, with one
+  decoder per stream, and `examples/hello/` is the smallest app on it.
 
 For an outbound DNS lookup, call `Dns.Query.start` with a resolver IP, unused
 ephemeral UDP port, random transaction ID, name, and `.a` or `.aaaa`. Drive

@@ -1,3 +1,4 @@
+import Kernel.Service
 import Kernel.Socket
 import Kernel.SecureModule
 import Kernel.CommandLine
@@ -15,15 +16,6 @@ Progress is printed on the serial port. Nothing the parent sends is ever printed
 namespace Kernel
 
 def say (line : String) : IO Unit := Platform.write (line ++ "\n").toUTF8
-
-/-- What a service is to the machine: `σ` is what it keeps for as long as the machine runs, `κ` what it keeps
-for one connection. -/
-structure Service (σ κ : Type) where
-  /-- What a new connection starts with. -/
-  fresh : κ
-  /-- Bytes have arrived on a connection. Returns the service's state, the connection's (or `none` to hang
-  up on it), and the bytes to send back. -/
-  receive : σ → κ → ByteArray → IO (σ × Option κ × ByteArray)
 
 /-- Everything the machine has while it serves. -/
 structure Machine (σ κ : Type) where

@@ -621,9 +621,9 @@ service reaches reads a constant one of them would have built, it reads memory n
 the rule "nothing that is not there may pass for something that is" broken on purpose, and the fixtures
 agreeing is all that stands behind it.
 
-**Lean's library started for running only** (2026-11-30, in the EFI images of the OS and of the
-builder built from then on; not in the image running on Compute Engine, which is older, nor in the Nitro
-image or the test processes, which still start the library whole). Each module of Lean's library has a
+**Lean's library started for running only** (2026-11-30, in every image built from then on, for a trust
+domain or for an enclave, and in the test processes linked on Linux; not in the image running on Compute
+Engine, which is older, and not in a test process linked on macOS, whose linker cannot do it). Each module of Lean's library has a
 start-up routine that builds what a running program can use and another that builds what only the
 compiler uses, and a program written the older way, as everything here is, runs both for the whole
 library. `scripts/runtime-start` has the linker send the program's calls to the first kind alone, which is

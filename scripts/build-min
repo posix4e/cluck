@@ -60,5 +60,25 @@ case "$(uname -s)" in
   *) strip=(-Wl,--gc-sections) ;;
 esac
 
-"$cc" -o ".lake/build/bin/$exe-min" "${args[@]}" "${objects[@]}" "${strip[@]}" ${extra[@]+"${extra[@]}"}
+# Where the linker can do it (not macOS's), the program starts Lean's library for running only, as the
+# images do, so that what answers a test is started the way an image is (scripts/runtime-start, which
+# says why and what its check is for). The program is linked whole first, for that check.
+start=()
+if [ "$(uname -s)" != Darwin ]; then
+  lean=()
+  for arg in "${args[@]}"; do
+    case "$arg" in *.c.o.export) lean+=("${arg%.o.export}") ;; esac
+  done
+  "$cc" -o "$out/$exe-whole" "${args[@]}" "${objects[@]}" "${strip[@]}" -Wl,-Map="$out/$exe.whole.map" ${extra[@]+"${extra[@]}"}
+  rm -f "$out/$exe-whole"
+  while IFS= read -r arg; do start+=("-Wl,$arg"); done < <(python3 "$os/scripts/runtime-start" "$out/start-$exe.c" "${lean[@]}")
+  [ ${#start[@]} -gt 0 ] || exit 1
+  "$cc" -c -O2 -Wall -Wextra -Werror -ffreestanding -nostdinc -isystem "$toolchain/include/clang" \
+    -I "$toolchain/include" -I "$os/rt" -fdata-sections -ffunction-sections -o "$out/start-$exe.o" "$out/start-$exe.c"
+  start+=("$out/start-$exe.o" "-Wl,-Map=$out/$exe.map")
+fi
+"$cc" -o ".lake/build/bin/$exe-min" "${args[@]}" "${objects[@]}" "${strip[@]}" ${start[@]+"${start[@]}"} ${extra[@]+"${extra[@]}"}
+if [ ${#start[@]} -gt 0 ]; then
+  python3 "$os/scripts/runtime-start" --check "$out/$exe.whole.map" "$out/$exe.map" || { rm -f ".lake/build/bin/$exe-min"; exit 1; }
+fi
 echo ".lake/build/bin/$exe-min"

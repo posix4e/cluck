@@ -90,12 +90,19 @@ image refused to start in ordinary emulation.
       1,659 sent, every one judged valid by the node here; 1,659 answers of 200. Rounds a slot
       were 64 at the median against 29 and 50 in the two earlier runs of the same length; the
       chain's load differs by the hour and nothing is claimed of speed.
-    - Not done: the Nitro image (`scripts/build-bare`) and the test processes
-      (`scripts/build-min`, which must also link on macOS, whose linker has no such option)
-      still start the library whole, so the fixtures are answered by a program started the old
-      way and the images by one started the new way. Not run: the builder's own image for real
-      relays built this way, on Compute Engine or anywhere; the image running there is the one
-      of 2026-11-26 and stays until a new one is wanted, when it would be 3.2 MB and not 4.2.
+    - The same day, the same for the Nitro image (`scripts/build-bare`) and the test processes
+      (`scripts/build-min` here and in `evm/`), so that what answers a test is started the way
+      an image is; on macOS, whose linker has no such option, a test process still starts the
+      library whole. The enclave's kernel image went from 1,320,480 to 589,456 bytes and the
+      self-test's from 1,197,872 to 470,944. Run here: the self-test and the big-number test as
+      processes on the minimal runtime, the same output as on Lean's own; the demo's service
+      test against the process linked this way; the self-test's image on an emulated machine in
+      two of its shapes, the same output again; the builder's service linked this way answered
+      the eight kept fixtures as kept. The rest of what CI's `bare` job does was left to CI.
+    - Not run: the Nitro image in a real enclave since this (nor since several earlier
+      changes; that needs AWS and the owner's word); the builder's own image for real relays
+      built this way, on Compute Engine or anywhere. The image running there is the one of
+      2026-11-26 and stays until a new one is wanted, when it would be 3.2 MB and not 4.2.
       REPORT.md and the builder's page speak of the image that runs, and are unchanged.
   - Not done: the app has no attestation of its answers; the demo shows how.
 - IPv4 hardware tests exercised concurrent TCP streams, the maximum 65,536-byte

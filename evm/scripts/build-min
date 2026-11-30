@@ -33,12 +33,12 @@ for source in "$os"/rt/*.c "$out"/printed/*.c "$here"/rt/*.c; do
   objects+=("$object")
 done
 
-own=(); offered=()
+own=(); offered=(); lean=()
 while IFS= read -r line; do
   arg="${line#\"}"; arg="${arg%\"}"
   case "$arg" in
     "$here"/.lake/packages/jaune/*.c.o.export | "$here"/.lake/build/*.c.o.export | "$os"/.lake/build/*.c.o.export)
-      own+=("$arg") ;;
+      own+=("$arg"); lean+=("${arg%.o.export}") ;;
     *.c.o.export) offered+=("$arg") ;;
     # The platform as a process, and nothing else that Lake compiled from C.
     */rt/platform_hosted.o | */rt/efi_hosted.o | */rt/clock_hosted.o) own+=("$arg") ;;
@@ -47,8 +47,20 @@ done < "$rsp"
 rm -f "$out/offered.a"
 "$toolchain/bin/llvm-ar" rcs "$out/offered.a" "${offered[@]}"
 
-"$cc" -o ".lake/build/bin/$exe-min" --sysroot "$toolchain" \
-  -L "$toolchain/lib/lean" -L "$toolchain/lib" -L "$toolchain/lib/glibc" -fuse-ld=lld \
-  "${own[@]}" "${objects[@]}" "$out/offered.a" -lLean -lStd -lInit \
-  -lc -lc_nonshared -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--gc-sections
+# The program starts Lean's library for running only, as the image does, so that what answers the
+# fixtures is started the way the image is (the OS's scripts/runtime-start, which says why and what its
+# check is for). It is linked whole first, for that check.
+link=("$cc" --sysroot "$toolchain" -L "$toolchain/lib/lean" -L "$toolchain/lib" -L "$toolchain/lib/glibc" -fuse-ld=lld)
+libraries=("$out/offered.a" -lLean -lStd -lInit
+  -lc -lc_nonshared -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--gc-sections)
+"${link[@]}" -o "$out/$exe-whole" "${own[@]}" "${objects[@]}" "${libraries[@]}" -Wl,-Map="$out/$exe.whole.map"
+rm -f "$out/$exe-whole"
+start=()
+while IFS= read -r arg; do start+=("-Wl,$arg"); done < <(python3 "$os/scripts/runtime-start" "$out/start-$exe.c" "${lean[@]}")
+[ ${#start[@]} -gt 0 ] || exit 1
+"$cc" -c -O2 -Wall -Wextra -Werror -ffreestanding -nostdinc -isystem "$toolchain/include/clang" \
+  -I "$toolchain/include" -I "$os/rt" -fdata-sections -ffunction-sections -o "$out/start-$exe.o" "$out/start-$exe.c"
+"${link[@]}" -o ".lake/build/bin/$exe-min" "${own[@]}" "${objects[@]}" "$out/start-$exe.o" "${start[@]}" "${libraries[@]}" \
+  -Wl,-Map="$out/$exe.map"
+python3 "$os/scripts/runtime-start" --check "$out/$exe.whole.map" "$out/$exe.map" || { rm -f ".lake/build/bin/$exe-min"; exit 1; }
 echo ".lake/build/bin/$exe-min"

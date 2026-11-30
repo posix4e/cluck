@@ -142,12 +142,14 @@ compile rt/bare/libc.c -fno-builtin
 # objects are for another machine, the C beside each one is compiled for this one instead; that C is the
 # compiler's output, so it is not held to the warnings the hand-written C is.
 lean_objects=()
+lean_sources=()
 while IFS= read -r line; do
   arg="${line#\"}"
   arg="${arg%\"}"
   case "$arg" in
     */rt/platform_*.o) ;;
     *.c.o.export)
+      lean_sources+=("${arg%.o.export}")
       if [ -z "$cross" ]; then
         lean_objects+=("$arg")
       else
@@ -161,4 +163,20 @@ while IFS= read -r line; do
   esac
 done < "$rsp"
 
-finish "${lean_objects[@]}" --start-group "$lean_libs/libInit.a" "$lean_libs/libStd.a" --end-group
+# Lean's library is started for running only, and the parts of it that only the compiler uses stay out
+# of the image (scripts/runtime-start). The program is linked whole first, for the check that nothing
+# the image runs is left unmade by that; an image that fails it is removed.
+libraries=(--start-group "$lean_libs/libInit.a" "$lean_libs/libStd.a" --end-group)
+"$ld" -static -nostdlib --gc-sections --strip-all --orphan-handling=error -z max-page-size=0x1000 -T "$os/boot/link.ld" \
+  -o "$out/$name.whole.elf" -Map="$out/$name.whole.map" "${objects[@]}" "${lean_objects[@]}" "${libraries[@]}"
+rm -f "$out/$name.whole.elf"
+start=()
+while IFS= read -r arg; do start+=("$arg"); done < <(python3 "$os/scripts/runtime-start" "$PWD/$out/start-$name.c" "${lean_sources[@]}")
+[ ${#start[@]} -gt 0 ] || exit 1
+compile "$PWD/$out/start-$name.c" -I "$toolchain/include"
+finish "${start[@]}" "${lean_objects[@]}" "${libraries[@]}" > "$out/$name.made.txt"
+python3 "$os/scripts/runtime-start" --check "$out/$name.whole.map" "$out/$name.map" || {
+  rm -f "$out/$name.elf" "$out/$name".*bzImage "$out/$name.bzImage"
+  exit 1
+}
+cat "$out/$name.made.txt"

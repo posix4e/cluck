@@ -44,6 +44,27 @@ image refused to start in ordinary emulation.
       cents an hour.
     - Not run there: the demo's image, anything over IPv6, a quote. Not run anywhere on the new loop:
       a card that starts over while serving.
+  - **The app shows which program it is** (2026-11-30). `Kernel/Evidence.lean`: a service hands in 64
+    bytes and gets a quote of a report of them where the host makes one, the report where it will
+    not, and a reason outside a trust domain; it is `Kernel/Quote.lean`, which the builder already
+    asks through, with the report made here. `examples/hello` answers a line `attest` and a word
+    with evidence of that word and its count of greetings, and its test asks for it.
+    - Under the emulator: "no evidence: this machine is not a trust domain", as the test requires.
+    - In a trust domain here: a report without a quoting service given to QEMU; with one
+      (`SILO_TDX_QGS`), a quote of 5,243 bytes whose signatures `evm/demo/check-quote.mjs` followed
+      to Intel's root, carrying the test's word and the count 5. Its measurements were not
+      compared with anything: nothing here works out what this firmware measures of an image.
+    - On Compute Engine (`c3-standard-4`, us-central1-a, 07:14 to 07:19 UTC): the TDX image
+      (`ca2e0f75…cb11ce79`, 1,449,984 bytes) gave a quote of 8,000 bytes to the test run from the
+      machine here over the Internet, of the test's word and the count 5, and `scripts/gce-check`
+      held on all four of its questions: a real quote, Intel standing by the platform that day,
+      RTMR1 the one worked out from the image's file, the firmware one Google signed for. The
+      machine, its image and its disk file were deleted. About five minutes at 23 cents an hour.
+    - Not run: a host that takes the request and never finishes it; many askings at once; the
+      quote checked by anyone but the author, from a build of their own.
+    - The image is 1.4 MB for sixty lines of app because all of Lean's `Init` comes with it, the
+      initializers of its tactics and syntax among them (the link map shows them). Nothing has been
+      done about that.
   - Not done: the app has no attestation of its answers; the demo shows how.
 - IPv4 hardware tests exercised concurrent TCP streams, the maximum 65,536-byte
   demo payload, random data, the reference self-test digest, half-close, rejection of

@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""Boots the hello image and greets it: two connections, a name sent in two pieces, a line too long.
+"""Boots the hello image and greets it: two connections, a name sent in two pieces, a line too long,
+and a request for evidence of what it said.
 
     ./test [dev|tdx]                    (from examples/hello, after ../../scripts/build-efi dev hello)
-    ./test at ADDRESS                   (a machine already running somewhere, on port 5005)
+    ./test at ADDRESS [FILE]            (a machine already running somewhere, on port 5005)
 
-`dev` runs under QEMU's emulated processor anywhere; `tdx` needs an Intel TDX host and its firmware,
-as ../../TDX.md says. `at` boots nothing: it greets the machine at that address, one on Google Cloud
-for instance."""
+`dev` runs under QEMU's emulated processor anywhere, where there is no evidence to be had and the
+machine must say so; `tdx` needs an Intel TDX host and its firmware, as ../../TDX.md says, and the
+machine must answer with a report or a quote. `at` boots nothing: it greets the machine at that
+address, one on Google Cloud for instance, and with FILE writes the evidence it was given there, a
+quote for ../../scripts/gce-check to check against the image.
+
+What is checked of the evidence here is only that it is of the 64 bytes the app says it is of: this
+run's own word and the machine's count. Whether a quote is a real one, and of which image, is for the
+tools that answer that."""
 import os, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "dev"
-if mode not in ("dev", "tdx", "at") or (mode == "at") != (len(sys.argv) == 3): sys.exit(__doc__)
+if mode not in ("dev", "tdx", "at") or (mode == "at" and len(sys.argv) not in (3, 4)) \
+        or (mode != "at" and len(sys.argv) > 2): sys.exit(__doc__)
 here = Path(__file__).resolve().parent
 
 def lines(sock, count):
@@ -23,8 +31,26 @@ def lines(sock, count):
         got += more
     return got
 
-def greet(host, port, alive=lambda: True, wait=90):
-    """The whole conversation with a machine at `host`, waiting up to `wait` seconds for it to serve."""
+def evidence(host, port, greeted):
+    """What the machine gives as evidence that it has greeted `greeted`: "quote" or "report" and the
+    bytes, checked to be of this asking's word and that count, or "nothing" and the machine's reason."""
+    word = os.urandom(16).hex().encode()
+    with socket.create_connection((host, port), timeout=20) as sock:
+        sock.sendall(b"attest " + word + b"\n")
+        kind, _, rest = lines(sock, 1).rstrip(b"\n").partition(b" ")
+    if kind == b"no": return "nothing", rest.removeprefix(b"evidence: ")
+    assert kind in (b"quote", b"report"), kind
+    given = bytes.fromhex(rest.decode())
+    # Where the 64 bytes are: in a report after 128 bytes; in a quote after its 48-byte header and the
+    # 520 bytes of the trust domain's measurements that come before them.
+    at = 128 if kind == b"report" else 568
+    assert kind == b"quote" or len(given) == 1024, len(given)
+    assert given[at:at + 64] == word + greeted.to_bytes(32, "big"), given[at:at + 64].hex()
+    return kind.decode(), given
+
+def greet(host, port, alive=lambda: True, wait=90, expect=None, keep=None):
+    """The whole conversation with a machine at `host`, waiting up to `wait` seconds for it to serve.
+    `expect` says whether it must have evidence to give (True), must have none (False) or may either."""
     deadline = time.monotonic() + wait
     while True:
         if not alive() or time.monotonic() > deadline:
@@ -55,10 +81,19 @@ def greet(host, port, alive=lambda: True, wait=90):
     with socket.create_connection((host, port), timeout=5) as last:
         last.sendall(b"again\n")
         assert lines(last, 1) == b"hello, again. That makes %d.\n" % (n + 4)
+    kind, given = evidence(host, port, n + 4)
+    assert expect is None or expect == (kind != "nothing"), (kind, given[:80])
+    if kind == "nothing":
+        print(f"no evidence, and the machine said why: {given.decode(errors='replace')}")
+    else:
+        print(f"a {kind} of {len(given)} bytes, of this run's word and the count {n + 4}")
+        if keep:
+            Path(keep).write_bytes(given)
+            print(f"written to {keep}")
     print("hello passed: a greeting, two connections at once, a name in two pieces, a line too long.")
 
 if mode == "at":
-    greet(sys.argv[2], 5005, wait=20)
+    greet(sys.argv[2], 5005, wait=20, keep=sys.argv[3] if len(sys.argv) == 4 else None)
     sys.exit(0)
 with socket.socket() as reserved:
     reserved.bind(("127.0.0.1", 0))
@@ -70,7 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               env={**os.environ, "SILO_HOST_PORT": str(port)},
                               stdout=output, stderr=subprocess.STDOUT)
         try:
-            greet("127.0.0.1", port, alive=lambda: vm.poll() is None)
+            greet("127.0.0.1", port, alive=lambda: vm.poll() is None, expect=mode == "tdx")
         except BaseException:
             sys.stderr.write(log.read_text(errors="replace"))
             raise

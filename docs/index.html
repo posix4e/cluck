@@ -106,7 +106,7 @@
     Enclave or an Intel TDX trust domain with <strong>no Linux and no C library under it</strong>. An app on
     it is a Lean program, linked with the OS into one small image. Everything that reads a byte from outside
     the machine is Lean, and what the machine answers comes back with an attestation that names that image.
-    The smallest app here is forty lines; the largest is an Ethereum block builder.</p>
+    The smallest app here is sixty lines; the largest is an Ethereum block builder.</p>
   <div class="actions">
     <a class="button main" href="#app">Put an app on it</a>
     <a class="button" href="#examples">See the examples</a>
@@ -176,21 +176,27 @@
       for one connection, and the bytes it answers with. It never sees a frame, a segment or an address.
       This is the service and the <code>main</code> of the smallest app here,
       <a href="https://github.com/posix4e/cluck/tree/main/examples/hello"><code>examples/hello</code></a>,
-      which greets whoever sends it a name and counts them:</p>
+      which greets whoever sends it a name, counts them, and answers a line <code>attest</code> with
+      evidence of which program is counting:</p>
 <pre>/-- The service. The bytes of a name go back as they came: nothing here takes them for text. -/
-def hello : Service Nat ByteArray where
+def hello : Service (Nat × Witness) ByteArray where
   fresh := .empty
-  receive greeted held bytes := do
-    let (names, rest) := lines (held ++ bytes)
-    if rest.size &gt; longest || names.any (·.size &gt; longest) then return (greeted, none, .empty)
-    let mut greeted := greeted
+  receive kept held bytes := do
+    let (whole, rest) := lines (held ++ bytes)
+    if rest.size &gt; longest || whole.any (·.size &gt; longest) then return (kept, none, .empty)
+    let mut (greeted, witness) := kept
     let mut reply := ByteArray.empty
-    for name in names do
-      greeted := greeted + 1
-      reply := reply ++ "hello, ".toUTF8 ++ name ++ s!". That makes {greeted}.\n".toUTF8
-    return (greeted, some rest, reply)
+    for line in whole do
+      if line.extract 0 asking.size == asking then
+        let (kept, evidence) ← witness.evidence (said (line.extract asking.size line.size) greeted)
+        witness := kept
+        reply := reply ++ (evidence.line ++ "\n").toUTF8
+      else
+        greeted := greeted + 1
+        reply := reply ++ "hello, ".toUTF8 ++ line ++ s!". That makes {greeted}.\n".toUTF8
+    return ((greeted, witness), some rest, reply)
 
-def main : IO UInt32 := Net.serve 5005 hello 0</pre>
+def main : IO UInt32 := Net.serve 5005 hello (0, {})</pre>
     <p class="wide" style="margin-top:14px"><code>Net.serve</code> is for a trust domain, over TCP;
       <code>Kernel.run</code> takes the same <code>Service</code> in a Nitro Enclave, over vsock. The
       image of this app is about 1.4 MB, and the same file serves under QEMU and on Google Cloud.</p>
@@ -203,8 +209,8 @@ def main : IO UInt32 := Net.serve 5005 hello 0</pre>
           <li>In a Nitro Enclave: connections from the parent over vsock, the attestation document, and
             random bytes from the Secure Module.</li>
           <li>In a trust domain: whole Ethernet frames, and above them IPv4, IPv6, TCP, UDP and a DNS
-            resolver (<code>Kernel/Net/</code>), drivers for a virtio card and for Google's, and the TDX
-            report.</li>
+            resolver (<code>Kernel/Net/</code>), drivers for a virtio card and for Google's, the TDX
+            report, and a quote of it asked of the host (<code>Kernel/Evidence.lean</code>).</li>
           <li><code>Secret.equal</code> and <code>Secret.select</code>, for comparing and choosing in time
             no secret decides.</li>
           <li>A build that comes out the same bytes twice, and tools that work out from the file alone
@@ -234,12 +240,14 @@ def main : IO UInt32 := Net.serve 5005 hello 0</pre>
     <h2>Four apps on it, small to large</h2>
     <p class="wide">Each is a <code>main</code> over the same OS. They are here to be copied.</p>
     <div class="cards">
-      <div class="card"><span class="when">examples/hello · 40 lines · start here</span>
+      <div class="card"><span class="when">examples/hello · 60 lines · start here</span>
         <h3>Hello</h3>
         <p>A package of its own beside the OS, as yours would be: one file of Lean, a package file and a
           test that boots the image and greets it. Send it a name and it answers: under an emulator
           anywhere, in a trust domain of your own, or as one on Google Cloud, where it was greeted over
-          the Internet on 30 November 2026.</p>
+          the Internet on 30 November 2026. Asked there for evidence, it gave a quote that checked
+          against the image's file: Intel's signatures, the platform's standing, the measurement of
+          this app, and Google's signature on the firmware.</p>
         <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/examples/hello/Main.lean">Main.lean</a>
           <a href="https://github.com/posix4e/cluck/blob/main/examples/hello/README.md">how to build and copy it</a></p></div>
       <div class="card"><span class="when">Demo/ · both TEEs</span>

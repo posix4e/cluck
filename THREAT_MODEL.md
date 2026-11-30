@@ -192,7 +192,18 @@ takes, whatever the five seconds.) What is asked for is a quote of a report hand
 in, and reports are made by the machine only of answers it gave, so nothing can be quoted
 that the machine did not say; a report made by another trust domain on the same host could be
 handed in and would be quoted, which lends out the host's quoting service and nothing of this
-machine's. A relying party must verify the signature
+machine's.
+
+Since 2026-11-30 any service can ask the same for 64 bytes of its own choosing
+(`Kernel/Evidence.lean`): the machine makes the report itself and has it quoted, and hands back the
+report where the host makes no quote. `examples/hello` does, for a word of the asker's and its count
+of greetings. Three things follow for a service that uses it. Whoever can reach the port chooses
+what is quoted as far as the service lets them (there, the word) and can have a quote made as often
+as they ask, each one standing the machine still as said above; nothing limits it. The quote says a
+machine with those measurements chose those bytes, and nothing about the connection it came over:
+such a service has no key unless it makes one and puts it in what is quoted, so anyone on the way
+can carry the asking there and the answer back. And the asker's word is all that makes the quote no
+older than the asking. A relying party must verify the signature
 and collateral, freshness, REPORTDATA, DEBUG attribute, expected MRTD and relevant RTMRs
 (including the measured boot of the expected EFI application) under its own policy. The
 launcher does not establish a verifier policy or bind a session key to the demo connection.

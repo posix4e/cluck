@@ -163,6 +163,10 @@ authenticated network session. [Intel DCAP quoting library](https://download.01.
   `Kernel/Net/Serve.lean` drives the stack for any service and keeps what the
   service keeps for each TCP stream; `TdxMain.lean` is the demo on it, with one
   decoder per stream, and `examples/hello/` is the smallest app on it.
+- `Kernel.Witness.evidence` (`Kernel/Evidence.lean`) takes 64 bytes of the service's choosing and
+  returns a quote of a report of them where the host makes one (Compute Engine; QEMU started with
+  `SILO_TDX_QGS`), the report where it will not, and a reason outside a trust domain. The machine
+  waits for the host, up to five seconds, and does nothing else meanwhile.
 
 For an outbound DNS lookup, call `Dns.Query.start` with a resolver IP, unused
 ephemeral UDP port, random transaction ID, name, and `.a` or `.aaaa`. Drive

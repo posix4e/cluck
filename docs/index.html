@@ -199,7 +199,7 @@ def hello : Service (Nat × Witness) ByteArray where
 def main : IO UInt32 := Net.serve 5005 hello (0, {})</pre>
     <p class="wide" style="margin-top:14px"><code>Net.serve</code> is for a trust domain, over TCP;
       <code>Kernel.run</code> takes the same <code>Service</code> in a Nitro Enclave, over vsock. The
-      image of this app is about 1.4 MB, and the same file serves under QEMU and on Google Cloud.</p>
+      image of this app is about 700 KB, and the same file serves under QEMU and on Google Cloud.</p>
     <div class="two" style="margin-top:22px">
       <div>
         <h3>What the OS gives an app</h3>

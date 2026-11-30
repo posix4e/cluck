@@ -621,6 +621,20 @@ service reaches reads a constant one of them would have built, it reads memory n
 the rule "nothing that is not there may pass for something that is" broken on purpose, and the fixtures
 agreeing is all that stands behind it.
 
+**Lean's library started for running only** (2026-11-30, in the EFI images of the OS and of the
+builder built from then on; not in the image running on Compute Engine, which is older, nor in the Nitro
+image or the test processes, which still start the library whole). Each module of Lean's library has a
+start-up routine that builds what a running program can use and another that builds what only the
+compiler uses, and a program written the older way, as everything here is, runs both for the whole
+library. `scripts/runtime-start` has the linker send the program's calls to the first kind alone, which is
+how Lean's own compiler starts a program written the newer way. What it removes was run at every start
+and never read: half of the smallest app's image and a quarter of the builder's. What it assumes is that
+no code which runs reads a constant only the compiler's routine builds. The newer way of writing a file
+forbids that; the older does not, so every build checks it from the linker's maps and makes no image if
+a constant is in it whose maker is not. The check knows a maker by its name (`_init_` and the
+constant's), as Lean's compiler names them today, and it does not see a routine that was run for an
+effect other than building a constant.
+
 **A stack with a hole under it** (2026-11-25, and in the image running on Compute Engine since
 2026-11-26 15:18 UTC; before that nothing: recursion past the end wrote into the image). `evm/boot/stack.c` moves `main` to
 64 MiB of the image's own memory, and the lowest 1 MiB of it is taken out of the mapping first

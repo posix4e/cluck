@@ -63,8 +63,40 @@ image refused to start in ordinary emulation.
     - Not run: a host that takes the request and never finishes it; many askings at once; the
       quote checked by anyone but the author, from a build of their own.
     - The image is 1.4 MB for sixty lines of app because all of Lean's `Init` comes with it, the
-      initializers of its tactics and syntax among them (the link map shows them). Nothing has been
-      done about that.
+      initializers of its tactics and syntax among them (the link map shows them). The next item
+      is what was done about that.
+  - **EFI images start Lean's library for running only** (2026-11-30). A program written the older
+    way calls `initialize_M` for the library's modules, which builds what the compiler uses as well
+    as what a running program can. `scripts/runtime-start` has the linker send those calls to
+    `runtime_initialize_M`, which is what Lean's compiler has a program written the newer way call
+    (`emitMainFn`, Lean/Compiler/LCNF/EmitC.lean in 4.35.0), and both `scripts/build-efi` and
+    `evm/scripts/build-efi` now link that way, after linking whole once for the check: no constant
+    in the image may lack the `_init_` function that builds it. THREAT_MODEL.md says what that
+    assumes and what the check cannot see.
+    - Sizes, before and after, same sources: the app 1,449,984 to 714,240 bytes (TDX); the demo
+      1,525,760 to 790,016; the builder's twin for the test relay 4,160,512 to 3,194,880 (the
+      objects the running guest's image was linked from, linked both ways, gave the same two
+      sizes); the stack test's image 1,081,344 to 345,600. The check found nothing in any of them.
+    - Run on images built this way: the app's test under the emulator and in a trust domain here
+      (a quote, with the quoting service); the demo's two tests, each both ways; the builder's
+      stack test under the emulator. The app's image (`b6095ba0…066e1c3f`) built to the same
+      bytes twice, and on Compute Engine (08:51 to 08:56 UTC) passed its test over the Internet
+      and gave a quote on which `scripts/gce-check` held in all four questions; machine, image
+      and disk file deleted.
+    - The builder: the twin (`3f02c72d…`, built in a second checkout whose dependencies were
+      copied from the first, nothing downloaded) ran 40 slots in a trust domain here against
+      the test relay on this machine and nothing else (`/data/eth/shadow/start40`, 08:42 to
+      08:50 UTC): a bid in 39 slots, the first being the run's own start; 2,664 blocks built,
+      1,659 sent, every one judged valid by the node here; 1,659 answers of 200. Rounds a slot
+      were 64 at the median against 29 and 50 in the two earlier runs of the same length; the
+      chain's load differs by the hour and nothing is claimed of speed.
+    - Not done: the Nitro image (`scripts/build-bare`) and the test processes
+      (`scripts/build-min`, which must also link on macOS, whose linker has no such option)
+      still start the library whole, so the fixtures are answered by a program started the old
+      way and the images by one started the new way. Not run: the builder's own image for real
+      relays built this way, on Compute Engine or anywhere; the image running there is the one
+      of 2026-11-26 and stays until a new one is wanted, when it would be 3.2 MB and not 4.2.
+      REPORT.md and the builder's page speak of the image that runs, and are unchanged.
   - Not done: the app has no attestation of its answers; the demo shows how.
 - IPv4 hardware tests exercised concurrent TCP streams, the maximum 65,536-byte
   demo payload, random data, the reference self-test digest, half-close, rejection of

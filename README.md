@@ -127,7 +127,8 @@ each, and what is only tested, is in [TODO.md](TODO.md).
 - `MkImage.lean`: turns a linked image into the kernel image a Linux boot protocol loader is given.
 - `scripts/`: building against the runtime, measuring what it must contain, building and booting images,
   and saying what an image is made of (`image-contents`). For the TDX target: `build-efi`, `run-efi`,
-  `test-efi`, `test-efi-ipv6` and `tdx-quote`.
+  `test-efi`, `test-efi-ipv6` and `tdx-quote`; `runtime-start`, by which an EFI image starts the part of
+  Lean's library made for running and leaves out the part made for compiling.
 - `third_party/eif_build/`: the versions AWS's image builder is built from in CI.
 - `evm/`: the block importer, with a `lakefile.lean`, scripts and a README of its own.
 

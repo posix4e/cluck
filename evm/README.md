@@ -328,7 +328,10 @@ after another onto a single chain.
 Jaune is written for proofs and for Lean's own runtime. Three things stood between it and an image:
 
 - **Start-up.** Three of its modules import mathlib, and a compiled module runs the start-up of everything
-  it imports. `rt/start.c` replaces seven routines and says what that assumes.
+  it imports. `rt/start.c` replaces seven routines and says what that assumes. Of Lean's own library the
+  image starts the part made for running and not the part made for compiling (the OS's
+  `scripts/runtime-start`, since 2026-11-30), with a check at every build that nothing it runs is left
+  unmade.
 - **Three runtime functions**: `lean_initialize`, `lean_nat_big_succ` and `lean_nat_powmod`
   (`rt/names.c`, `Evm/PowMod.lean`). With the start-up replaced, that is the whole difference between what
   the block import needs and what the minimal runtime has; `scripts/build-min` fails at the link if it grows.

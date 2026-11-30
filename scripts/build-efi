@@ -50,12 +50,24 @@ compile "$os/rt/bare/platform.c" -Wall -Wextra -Werror
 compile "$os/boot/efi/platform.c" -DREQUIRE_TDX="$require_tdx" -Wall -Wextra -Werror
 compile "$os/boot/efi/hw.c" -Wall -Wextra -Werror
 # C from Lake's actual dependency closure, never its hosted platform objects.
+lean=()
 while IFS= read -r arg; do
   arg="${arg#\"}"; arg="${arg%\"}"
-  case "$arg" in *.c.o.export) compile "${arg%.o.export}" -DNDEBUG -w ;; esac
+  case "$arg" in *.c.o.export) compile "${arg%.o.export}" -DNDEBUG -w; lean+=("${arg%.o.export}") ;; esac
 done < ".lake/build/bin/$name.rsp"
-"$ld" -pie --no-dynamic-linker -z text -z defs --gc-sections -T "$os/boot/efi/link.ld" \
-  -Map="$objects/image.map" -o "$objects/image.elf" "${inputs[@]}" \
+# Lean's library is started for running only, and the parts of it that only the compiler uses stay out
+# of the image (scripts/runtime-start). The program is linked whole first, for the check that nothing
+# the image runs is left unmade by that.
+start=()
+while IFS= read -r arg; do start+=("$arg"); done < <(python3 "$os/scripts/runtime-start" "$objects/start.c" "${lean[@]}")
+[[ ${#start[@]} -gt 0 ]] || exit 1
+link=("$ld" -pie --no-dynamic-linker -z text -z defs --gc-sections -T "$os/boot/efi/link.ld")
+"${link[@]}" -Map="$objects/whole.map" -o "$objects/whole.elf" "${inputs[@]}" \
   --start-group "$libs/libInit.a" "$libs/libStd.a" --end-group
+compile "$objects/start.c" -Wall -Wextra -Werror
+"${link[@]}" "${start[@]}" -Map="$objects/image.map" -o "$objects/image.elf" "${inputs[@]}" \
+  --start-group "$libs/libInit.a" "$libs/libStd.a" --end-group
+python3 "$os/scripts/runtime-start" --check "$objects/whole.map" "$objects/image.map"
+rm -f "$objects/whole.elf"
 python3 "$os/boot/efi/mkefi.py" "$objects/image.elf" "$out/BOOTX64.EFI"
 echo "$out/BOOTX64.EFI"

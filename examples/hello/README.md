@@ -17,7 +17,7 @@ The card, the addresses, the TCP and the loop that drives them are the OS's
 From this directory, with QEMU and OVMF installed; Lean is pinned by `lean-toolchain`:
 
 ```
-../../scripts/build-efi dev hello        # .lake/build/efi/dev/hello/BOOTX64.EFI, about 1.4 MB
+../../scripts/build-efi dev hello        # .lake/build/efi/dev/hello/BOOTX64.EFI, about 700 KB
 ../../scripts/run-efi dev hello          # the machine, under QEMU's emulated processor
 ```
 

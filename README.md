@@ -50,8 +50,10 @@ Licensed under the GNU Affero General Public License, version 3 ([LICENSE](LICEN
 | EFI entry, TDX | C | the network device, a clock and the heap as firmware provides them, and the TDX report call (`boot/efi/`) |
 
 In the Nitro target, every byte from the parent is parsed in Lean. The C and assembly underneath never
-interpret host data. In the TDX target, firmware's network driver, which is C, moves each Ethernet frame
-before Lean reads it; [THREAT_MODEL.md](THREAT_MODEL.md) says what that leaves trusted.
+interpret host data. In the TDX target the network card is driven from Lean when it is one of the two there
+are drivers for here (QEMU's virtio card and Google's), through C that reads and writes the device's
+registers and interprets nothing; on a machine with neither, firmware's network driver, which is C, moves
+each Ethernet frame before Lean reads it. [THREAT_MODEL.md](THREAT_MODEL.md) says what each leaves trusted.
 
 The runtime is the part still moving out of C. About 1,470 lines of C are written by hand, 480 of them the
 boot code; the rest of what compiled Lean stands on is Lean, or a program in `Mini/`. What is proved about
@@ -222,7 +224,8 @@ are run from the project's directory.
 For a trust domain it hands the service to `Kernel.Net.serve` (`Kernel/Net/Serve.lean`), which listens on a
 TCP port. [`examples/hello/`](examples/hello/README.md) is a whole app that does, forty lines in a package
 of its own, with a test; copy it. Its image is built and run like this, under an emulator anywhere and in a
-trust domain on a TDX host:
+trust domain on a TDX host; the same image serves as a trust domain on Google Cloud, and the example's
+README has the command:
 
 ```
 .lake/packages/silo-os/scripts/build-efi dev my-service

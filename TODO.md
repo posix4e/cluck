@@ -25,9 +25,24 @@ image refused to start in ordinary emulation.
     the one built beside the OS (`42a7e3df…5437655f`, the development profile).
   - Not run: the Nitro image, which the move of `Service` touches only by an import; `evm/`, which
     uses none of this.
-  - Not done: the loop takes frames through firmware, so it does not serve on Compute Engine, where
-    firmware has no driver for the card. The web server and the builder there have loops of their own
-    over `Kernel/Net/Gvnic.lean`. The app has no attestation of its answers; the demo shows how.
+  - **The loop drives the card itself, and the app serves on Compute Engine** (2026-11-30). At first
+    the loop took frames through firmware, as the demo had, and so could not serve where firmware has
+    no driver for the card. It now takes the card when it is one of the two `Kernel/Net/Wire.lean`
+    drives, as the builder's machine does, asks Google's card once a second whether it has started
+    over, and keeps the firmware's driver for a machine with neither card. The demo's image changes
+    with it: under QEMU its frames now come through `Kernel/Net/VirtioNet.lean` (THREAT_MODEL.md).
+    - Run again on it: the demo's two tests and the app's, each under the emulator and in a trust
+      domain here. All passed.
+    - On Compute Engine: the app's TDX image (`2d3ee02f…3d54ee4f`, 436 KB) as a trust domain
+      (`c3-standard-4`, us-central1-a, Google's firmware, 00:42 to 00:45 UTC). Its console: "the
+      network card is driven from here: Google's card, packets of 1460: the newer way", then serving.
+      From the machine here over the Internet the app's whole test passed (`./test at ADDRESS`: a
+      greeting, two connections at once, a name in two pieces, a line too long), and `nc` got its
+      greeting. The machine, its image and its disk file were deleted. About three minutes at 23
+      cents an hour.
+    - Not run there: the demo's image, anything over IPv6, a quote. Not run anywhere on the new loop:
+      a card that starts over while serving.
+  - Not done: the app has no attestation of its answers; the demo shows how.
 - IPv4 hardware tests exercised concurrent TCP streams, the maximum 65,536-byte
   demo payload, random data, the reference self-test digest, half-close, rejection of
   invalid frame lengths, UDP echo and an 8,032-byte fragmented UDP datagram.
@@ -2287,7 +2302,7 @@ by the guest itself.
     transactions go in, which this builder has not made so far), or fees to an account of the
     guest's own and a last transaction signed in the guest that pays the proposer (new code
     inside, and that transaction's gas comes out of every bid).
-  - Spent so far on Compute Engine for this: about thirty-two dollars by 2026-11-28 13:00 UTC (of
+  - Spent so far on Compute Engine for this: about forty-one dollars by 2026-11-30 00:45 UTC (of
     the 500 a month agreed; reckoned from hours run, not read off a bill); the builder's machine
     is 23 cents an hour, about 170 dollars a month, and the door's about ten a month. A subnet (`silo-10-0-2`), a
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network

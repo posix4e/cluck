@@ -1,9 +1,10 @@
 # Intel TDX guest
 
 The x86-64 guest boots as `EFI/BOOT/BOOTX64.EFI` and runs the project’s minimal
-Lean runtime. TDVF drives the virtio PCI NIC and supplies raw Ethernet frames
-through the UEFI Simple Network Protocol. Lean handles Ethernet, IP, TCP and UDP
-inside the guest. QEMU’s user network backend provides a virtual link and port
+Lean runtime. The guest takes the virtio PCI NIC from TDVF and drives it from
+Lean (`Kernel/Net/Wire.lean`); with a card it has no driver for, TDVF drives it
+and supplies raw Ethernet frames through the UEFI Simple Network Protocol. Lean
+handles Ethernet, IP, TCP and UDP inside the guest. QEMU’s user network backend provides a virtual link and port
 forwarding on the host.
 
 ## Run the prebuilt guest

@@ -34,8 +34,13 @@ and could answer any name with any address, and what the machine trusts of a rel
 certificate under the roots in the image, not the way there. On Google's firmware there is no
 network driver to fall back to: a card that will not come up leaves the machine saying so and
 stopped.
-The OS's own image and the demo still use the firmware's driver. What that C exposes, and what stands in
-the way:
+Since 2026-11-30 the demo's image does the same, and so does every service on the loop it is served by
+(`Kernel/Net/Serve.lean`, `examples/hello` among them): the card is driven from Lean when it is one of the
+two, and the firmware's driver is used only on a machine that has neither. What was said of the builder
+then holds for them: the firmware's network driver leaves the path, this project's younger driver enters
+it, and the host's choice of card says how large a segment is asked for. They make no connections out, so
+the gateway and the name server that go with a card are not used by them. The DNS probe still uses the
+firmware's driver. What that C exposes, and what stands in the way:
 - It reads any device's configuration space and, for the one device claimed, its registers and an arena
   of memory shared with it. All of it goes through the firmware's PCI protocol, so the firmware's PCI
   bus driver, its register access and, in a trust domain, its code that makes pages visible to the host

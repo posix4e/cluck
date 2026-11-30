@@ -2,6 +2,7 @@ import Kernel.Service
 import Kernel.Efi
 import Kernel.Net.Tcp
 import Kernel.Net.Fragment
+import Kernel.Net.Wire
 import Platform
 
 /-! # A machine in a trust domain that serves
@@ -12,7 +13,11 @@ counterpart for a machine reached over Ethernet, and takes the same `Kernel.Serv
 to bytes that never sees a frame, a segment or an address.
 
 The machine has one address, the one `Internet.Config` gives it, and listens on one port. Datagrams to that
-port go to a second function if the service has one. -/
+port go to a second function if the service has one.
+
+The card is this program's own to drive if it is one it knows (`Kernel/Net/Wire.lean`: the virtio card QEMU
+gives a guest, and the card of Google's machines), and the firmware's otherwise. One image then serves under
+QEMU and on Compute Engine, where the firmware has no driver for the card at all. -/
 
 namespace Kernel.Net
 
@@ -27,6 +32,11 @@ private structure Served (σ κ : Type) where
   fragments : Fragment.Cache := {}
   nextIpId : UInt32 := 0
   clients : Array (Tcp.Key × κ) := #[]
+  /-- Frames to be sent, gathered until the loop next hands them to the card. -/
+  out : Array ByteArray := #[]
+
+private def Served.send {σ κ : Type} (s : Served σ κ) (frame : ByteArray) : Served σ κ :=
+  { s with out := s.out.push frame }
 
 private def Served.without {σ κ : Type} (s : Served σ κ) (key : Tcp.Key) : Served σ κ :=
   { s with clients := s.clients.filter (·.1 != key) }
@@ -37,7 +47,7 @@ private partial def settle {σ κ : Type} (cfg : Internet.Config) (now : Nat) (s
   let ev :: rest := events | return s
   match ev with
   | .emit peer segment =>
-    if let some frame := Internet.tcpFrame cfg peer segment then Efi.send frame
+    let s := if let some frame := Internet.tcpFrame cfg peer segment then s.send frame else s
     settle cfg now service s rest
   | .opened key =>
     settle cfg now service { s with clients := s.clients.push (key, service.fresh) } rest
@@ -72,18 +82,17 @@ private def input {σ κ : Type} (cfg : Internet.Config) (now : Nat) (port : UIn
   let (fragments, event) := s.fragments.receive now cfg frame
   let s := { s with fragments }
   match event with
-  | some (.transmit answer) => Efi.send answer
+  | some (.transmit answer) => return s.send answer
   | some (.fragmentReply peer proto body) =>
-    for answer in Fragment.ipFrames cfg peer proto body s.nextIpId do Efi.send answer
+    let s := (Fragment.ipFrames cfg peer proto body s.nextIpId).foldl Served.send s
     return { s with nextIpId := s.nextIpId + 1 }
   | some (.udp peer src dst bytes) =>
     if dst == port then
       let some answer := datagrams | return s
       let some bytes ← answer bytes | return s
-      if let some frame := Internet.udpFrame cfg peer dst src bytes then Efi.send frame
-      else
-        for frame in Fragment.udpFrames cfg peer dst src bytes s.nextIpId do Efi.send frame
-        return { s with nextIpId := s.nextIpId + 1 }
+      if let some frame := Internet.udpFrame cfg peer dst src bytes then return s.send frame
+      let s := (Fragment.udpFrames cfg peer dst src bytes s.nextIpId).foldl Served.send s
+      return { s with nextIpId := s.nextIpId + 1 }
   | some (.tcp peer segment) =>
     -- Only a new SYN needs an initial sequence number. Dropped traffic and
     -- bulk data must not consume hardware entropy.
@@ -97,31 +106,81 @@ private def input {σ κ : Type} (cfg : Internet.Config) (now : Nat) (port : UIn
   | _ => pure ()
   return s
 
+/-- Frames sent, by this program's driver if it has the card and by the firmware's otherwise. -/
+private def transmit (card : Option Wire.Own) (frames : Array ByteArray) : IO (Option Wire.Own) := do
+  if frames.isEmpty then return card
+  match card with
+  | some own => return some (← Wire.sendAll own frames)
+  | none =>
+    for frame in frames do Efi.send frame
+    return none
+
+/-- `quiet` counts the turns in a row with nothing from the card, and `asked` is when the card was last
+asked whether it had started over. -/
 private partial def loop {σ κ : Type} (cfg : Internet.Config) (port : UInt16) (service : Service σ κ)
-    (datagrams : Option Datagrams) (s : Served σ κ) (lastTick : Nat) : IO UInt32 := do
+    (datagrams : Option Datagrams) (card : Option Wire.Own) (s : Served σ κ) (lastTick quiet asked : Nat) :
+    IO UInt32 := do
   let now := (← Efi.millis).toNat
-  let frame ← Efi.receive
+  let (card, frame) ← match card with
+    | some own => do
+      let (own, frame) ← Wire.receive own
+      pure (some own, frame)
+    | none => do pure (none, ← Efi.receive)
   let s ← if frame.isEmpty then pure s else input cfg now port service datagrams s frame
   let (s, lastTick) ← if now ≥ lastTick + 20 then do
     let (tcp, events) := s.tcp.tick now
     pure (← settle cfg now service { s with tcp, fragments := s.fragments.expire now } events.toList, now)
   else pure (s, lastTick)
-  if frame.isEmpty then Efi.idle
-  loop cfg port service datagrams s lastTick
+  let card ← transmit card s.out
+  let s := { s with out := #[] }
+  -- Google's card can start over by itself, and has to be brought up again when it has. Asking costs a
+  -- question to the host, so it is asked once a second, and after it was brought up not for ten.
+  let (card, asked) ← match card with
+    | some own =>
+      if now < asked + 1000 then pure (some own, asked) else do
+        let (own, said) ← Wire.mend own
+        if said == "" then pure (some own, now) else do
+          Platform.write s!"silo: {said}\n".toUTF8
+          pure (some own, now + 9000)
+    | none => pure (none, asked)
+  -- With nothing from the network the firmware is asked for a millisecond of sleep; but not, when this
+  -- program drives the card itself, until nothing has come some twenty thousand times running, since
+  -- the frames of one request come moments apart and a millisecond slept between two of them is long.
+  if !frame.isEmpty then loop cfg port service datagrams card s lastTick 0 asked
+  else if card.isSome && quiet < 20000 then
+    Hw.pause
+    loop cfg port service datagrams card s lastTick (quiet + 1) asked
+  else
+    Efi.idle
+    loop cfg port service datagrams card s lastTick quiet asked
 
 /-- Brings the network up and serves `service` on TCP port `port` for as long as the machine runs. `state`
 is what the service starts with. With `datagrams`, UDP to the same port is answered too. Returns only if
 the machine has no card to serve on, with the status to stop with. -/
 def serve {σ κ : Type} (port : UInt16) (service : Service σ κ) (state : σ)
     (datagrams : Option Datagrams := none) : IO UInt32 := do
-  let mac ← Efi.mac
-  if mac.size != 6 then return 2
+  -- The card is this program's own to drive if it is one it knows; the firmware's driver otherwise.
+  let (card, said) ← Wire.start
+  if card.isSome then Platform.write s!"silo: the network card is driven from here: {said}\n".toUTF8
+  else if said != "" then Platform.write s!"silo: the network card could not be brought up: {said}\n".toUTF8
+  let mac ← match card with
+    | some own => pure (Wire.mac own)
+    | none => Efi.mac
+  if mac.size != 6 then
+    Platform.write "silo: no network: no card this program drives, and none the firmware does\n".toUTF8
+    return 2
   let cfg : Internet.Config := { mac }
+  -- How large a segment the network carries follows from the card.
+  let tcp : Tcp.Endpoint := match card.map Wire.around with
+    | some a => { listenPort := port, mss := a.mss }
+    | none => { listenPort := port }
   -- Announce the static IPv4 address at link-up (RFC 5227). Routers can
   -- deliver an inbound connection immediately, before the first ARP lookup.
-  if let some announcement := Internet.solicit cfg cfg.ipv4 then Efi.send announcement
+  let card ← match Internet.solicit cfg cfg.ipv4 with
+    | some announcement => transmit card #[announcement]
+    | none => pure card
   let what := if datagrams.isSome then "TCP and UDP" else "TCP"
   Platform.write s!"silo: Ethernet ready, serving {what} {port}\n".toUTF8
-  loop cfg port service datagrams { state, tcp := { listenPort := port } } 0
+  loop cfg port service datagrams card { state, tcp } 0 0 0
 
 end Kernel.Net

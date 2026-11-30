@@ -33,7 +33,9 @@ image refused to start in ordinary emulation.
     with it: under QEMU its frames now come through `Kernel/Net/VirtioNet.lean` (THREAT_MODEL.md).
     - Run again on it: the demo's two tests and the app's, each under the emulator and in a trust
       domain here. All passed.
-    - On Compute Engine: the app's TDX image (`2d3ee02f…3d54ee4f`, 436 KB) as a trust domain
+    - On Compute Engine: the app's TDX image (`2d3ee02f…3d54ee4f`, 1.4 MB; first written here
+      as 436 KB, a misreading of 1,435,648 bytes that the front page and the app's README repeated
+      until they were corrected the same day) as a trust domain
       (`c3-standard-4`, us-central1-a, Google's firmware, 00:42 to 00:45 UTC). Its console: "the
       network card is driven from here: Google's card, packets of 1460: the newer way", then serving.
       From the machine here over the Internet the app's whole test passed (`./test at ADDRESS`: a

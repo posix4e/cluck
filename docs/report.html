@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cluck: the report</title>
+<meta name="description" content="The short report on cluck's block builder: one 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, how far it is from competitive, and what you still have to trust.">
+<meta property="og:title" content="A block builder with far less inside the TEE">
+<meta property="og:description" content="One 4.2 MB program in Intel TDX on Google Cloud, bidding through four relays in nearly every slot. Five of its blocks are on mainnet. What that shows, and what is still weak.">
+<meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
+<meta property="og:type" content="article">
+<style>
+  :root {
+    --paper: #f6f4ef; --card: #fffdf9; --ink: #1b1d1c; --soft: #5d635f; --line: #dcd8cd;
+    --accent: #0f6b52; --accent-ink: #ffffff; --good-bg: #e2f1ea; --warn: #8a6100; --warn-bg: #f7ecd0;
+    --code: #f0ede5;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121514; --card: #1a1e1c; --ink: #e9ebe7; --soft: #9aa39d; --line: #2c3330;
+      --accent: #43c59e; --accent-ink: #06231a; --good-bg: #12322a; --warn: #e6bd5a; --warn-bg: #33290f;
+      --code: #0e1110;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 16px 80px; }
+  a { color: var(--accent); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+         font-size: 0.88rem; color: var(--soft); }
+  .top .name { font: 600 1rem var(--mono); color: var(--ink); text-decoration: none; }
+  .top nav a { margin-left: 16px; text-decoration: none; }
+  .top nav a:first-child { margin-left: 0; }
+  h1 { font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.06; letter-spacing: -0.03em; margin: 44px 0 18px;
+       max-width: 19ch; }
+  h2 { font-size: 1.45rem; letter-spacing: -0.015em; line-height: 1.2; margin: 0 0 10px; }
+  h3 { font-size: 1rem; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 1.16rem; color: var(--soft); max-width: 62ch; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 24px 0 8px; }
+  .button { display: inline-block; font-weight: 600; text-decoration: none; padding: 11px 18px;
+            border-radius: 10px; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+  .button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 34px 0 0; }
+  .fact { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .fact b { display: block; font-size: 1.5rem; letter-spacing: -0.02em; line-height: 1.15; }
+  .fact span { color: var(--soft); font-size: 0.86rem; display: block; margin-top: 4px; }
+  section { margin-top: 58px; }
+  .eyebrow { font: 600 0.72rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+             color: var(--accent); margin-bottom: 10px; }
+  .wide { max-width: 64ch; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card p { color: var(--soft); font-size: 0.94rem; margin: 0; }
+  .card .when { font: 0.74rem var(--mono); color: var(--accent); margin-bottom: 6px; display: block; }
+  .card.out .when { color: var(--warn); }
+  .block { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+           margin-top: 18px; }
+  .block dl { display: grid; grid-template-columns: minmax(110px, 170px) 1fr; gap: 6px 18px; margin: 0; }
+  .block dt { color: var(--soft); font-size: 0.9rem; }
+  .block dd { margin: 0; overflow-wrap: anywhere; }
+  code { font: 0.86em var(--mono); background: var(--code); padding: 1px 5px; border-radius: 4px;
+         overflow-wrap: anywhere; }
+  pre { margin: 14px 0 0; padding: 14px 16px; background: var(--code); border-radius: 10px; overflow-x: auto;
+        font: 0.82rem/1.55 var(--mono); }
+  .table { overflow-x: auto; margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 8px 14px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 500; border-top: 0; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .note { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 12px 16px;
+          font-size: 0.94rem; margin-top: 18px; }
+  .note strong { font-weight: 600; }
+  ul.plain, ol.plain { margin: 12px 0 0; padding-left: 22px; max-width: 64ch; }
+  ul.plain li, ol.plain li { margin-bottom: 9px; }
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--soft);
+           font-size: 0.86rem; }
+  @media (max-width: 520px) {
+    .block dl { grid-template-columns: 1fr; gap: 0; }
+    .block dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="name" href="./">cluck</a>
+    <nav>
+      <a href="builder.html">The builder, explained</a><a href="live.html">Check the live one</a><a href="send.html">Send it a transaction</a><a href="https://github.com/posix4e/cluck">GitHub</a>
+    </nav>
+  </div>
+
+  <h1>A block builder with far less inside the TEE.</h1>
+  <p class="lede">A block builder that runs in a TEE asks you to trust whatever is inside it. Usually
+    that is a whole Linux image: a kernel, a C library, OpenSSL, an execution client and the builder.
+    We wanted to see how small the inside could get. So far the answer is
+    <strong>one 4.2 MB program with no operating system under it</strong>, and it has been bidding on
+    mainnet from Google Cloud since late November 2026.</p>
+  <p class="lede">This is the short report. The
+    <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">full record</a> has every number
+    and how each one was measured.</p>
+
+  <div class="facts">
+    <div class="fact"><b>4.2 MB</b><span>the whole guest, one EFI program. No kernel, no libc, no shell</span></div>
+    <div class="fact"><b>98.5%</b><span>of slots get a bid from it, about twenty bids a slot</span></div>
+    <div class="fact"><b>5 blocks</b><span>on mainnet. Four were paid for, one was not</span></div>
+    <div class="fact"><b>2 weeks</b><span>old, and nobody outside the project has reviewed it</span></div>
+  </div>
+
+  <section id="how">
+    <div class="eyebrow">How it works</div>
+    <h2>The node stays outside</h2>
+    <p class="wide">The program inside the TEE (the <em>guest</em>) is a single EFI binary running in an
+      Intel TDX virtual machine. There is no kernel, no libc, no shell and no file system, and it
+      listens on one TCP port. The network driver, TCP/IP, DNS, TLS 1.3, the EVM, the state trie, BLS
+      signing and the builder are all written in Lean and compiled into that one file. About 0.8% of
+      it is C, and none of that C parses anything that comes from the network.</p>
+    <p class="wide">Lean is a memory-safe language. That is all we mean by it here. The builder is not
+      formally verified.</p>
+    <p class="wide">It can be this small because the Ethereum node is not inside. An ordinary machine
+      outside the TEE, which we call the <em>feeder</em>, runs reth. It sends the guest pending
+      transactions along with Merkle proofs of the state they touch. The guest checks the proofs,
+      builds a block, signs the bid with a key it generated inside the TEE, and posts it to the relays
+      over its own TLS connections. It does this about three times a second.</p>
+    <p class="wide">To send it a private transaction, you encrypt the transaction to the guest's key
+      (HPKE). The feeder carries it to the guest but can't read it.</p>
+  </section>
+
+  <section id="inside">
+    <div class="eyebrow">What is inside</div>
+    <h2>Where the 4.2 MB goes</h2>
+    <div class="table">
+      <table>
+        <tr><th>Part</th><th class="n">Size</th><th class="n">Share</th><th>Who wrote it</th></tr>
+        <tr><td>Builder, EVM engine, trie, TLS, relay client</td><td class="n">1.54 MB</td><td class="n">38%</td><td>This project, in Lean</td></tr>
+        <tr><td>Lean's standard library</td><td class="n">1.32 MB</td><td class="n">32%</td><td>The Lean project</td></tr>
+        <tr><td>Jaune, an EVM specification in Lean</td><td class="n">0.76 MB</td><td class="n">19%</td><td>A third party, forked here</td></tr>
+        <tr><td>Network drivers, TCP/IP, DNS</td><td class="n">0.37 MB</td><td class="n">9%</td><td>This project, in Lean</td></tr>
+        <tr><td>Start-up code and constants</td><td class="n">0.06 MB</td><td class="n">1.5%</td><td>Compiler and linker</td></tr>
+        <tr><td>C</td><td class="n">0.03 MB</td><td class="n">0.8%</td><td>This project</td></tr>
+      </table>
+    </div>
+    <p class="wide" style="margin-top:16px">Two caveats on that table. First, compiled Lean calls small
+      C helpers from Lean's own header for things like reference counting. We count them as Lean, but
+      they make up about 70% of the machine code compiled from our Lean and Jaune's. Second, the firmware
+      is not in the 4.2 MB. It sits under the guest the whole time. The firmware we build for our own
+      machine is another 4 MB, and Google's can't be inspected.</p>
+    <p class="wide">For scale, the TDX image BuilderNet published for v1.6 in December 2025 is a 326 MB
+      disk image, about 78 times larger. That is not a like-for-like comparison. A disk image has empty
+      space in it, and theirs runs two full clients inside the TEE, which ours does not. What matters
+      is how much code has to be correct for a transaction to stay private, and a file size only hints
+      at that.</p>
+  </section>
+
+  <section id="done">
+    <div class="eyebrow">What it has done</div>
+    <h2>Bidding in nearly every slot since 26 November</h2>
+    <p class="wide">The guest runs on a Google Cloud TDX machine (<code>c3-standard-4</code>,
+      us-central1, about 23 cents an hour) and bids to Flashbots, Ultrasound, Aestus and Titan.</p>
+    <p class="wide">From 26 November 23:53 UTC to 1 December 04:47 UTC it sent a bid in 29,807 of
+      30,271 slots, which is 98.5%. Nearly all the slots it missed were ones where the proposer was
+      not registered with any of those four relays. It sent 667,543 blocks in that time. Our own reth
+      node checked each one afterwards and found all of them valid.</p>
+
+    <h3 style="margin-top:26px">Five of its blocks are on mainnet</h3>
+    <div class="table">
+      <table>
+        <tr><th>Block</th><th>When</th><th>Built on</th><th>Why it won</th></tr>
+        <tr><td><a href="https://etherscan.io/block/26463293">26463293</a>, <a href="https://etherscan.io/block/26465583">26465583</a>, <a href="https://etherscan.io/block/26470277">26470277</a></td><td>21 and 22 Nov</td><td>Our own TDX machine</td><td>We paid the proposer 0.02 ETH each time</td></tr>
+        <tr><td><a href="https://etherscan.io/block/26513991">26513991</a></td><td>28 Nov</td><td>Google Cloud</td><td>We paid the proposer 0.01 ETH</td></tr>
+        <tr><td><a href="https://etherscan.io/block/26532817">26532817</a></td><td>1 Dec</td><td>Google Cloud</td><td>Nothing was paid</td></tr>
+      </table>
+    </div>
+    <p class="wide" style="margin-top:16px">"Paid" means a test wallet of ours added a tip for the
+      proposer so the bid would win. Those four blocks show that the plumbing works: relays accept the
+      blocks, proposers sign them, and they are valid on chain. They say nothing about whether the
+      builder can compete. The payment was signed by the feeder, not by the guest.</p>
+    <p class="wide">Two of the first three blocks each carried a transaction that was encrypted to the
+      guest. We sent those transactions to ourselves, so they show the mechanism works end to end and
+      not that it holds up against an attacker.</p>
+    <p class="wide">The last block is the interesting one, because nobody paid for it. It was a
+      0.0027 ETH bid in a quiet slot, made up of 156 transactions from the public mempool.
+      <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15772880">Flashbots' relay lists it</a>
+      as delivered. It was not the highest bid the relay received for that slot. Ten other builder
+      keys bid more, up to 0.0031 ETH, and we can't tell from public data why the proposer ended up with
+      ours. It is one win in about 29,650 slots.</p>
+  </section>
+
+  <section id="gap">
+    <div class="eyebrow">How it compares</div>
+    <h2>It is a long way from competitive</h2>
+    <p class="wide">It only sees the public mempool. It has no private order flow, no bundles and no
+      blob transactions.</p>
+    <ul class="plain">
+      <li><strong>Block value.</strong> We compared its bids with the blocks proposers actually took,
+        twelve times over different periods. At the median its block was worth 18% to 45% of the
+        winner. Summed over all slots it was 4.5% to 31%, because the slots that pay well are where it
+        falls furthest behind. Over a full day on Google Cloud the figures were 45% at the median and
+        13% summed.</li>
+      <li><strong>Timing.</strong> Its last bid of a slot reaches a relay about 0.6 seconds after the
+        slot starts. The bids that win usually arrive a second or more into the slot. Bidding later
+        does help. When we moved the last bid about 1.5 seconds later, it was worth about 12% more.</li>
+      <li><strong>Speed.</strong> It runs on one core and builds one block at a time. Each round trip
+        through the feeder and the guest takes about a third of a second.</li>
+    </ul>
+  </section>
+
+  <section id="trust">
+    <div class="eyebrow">Trust</div>
+    <h2>What you have to trust, and what you don't</h2>
+    <p class="wide">On Google Cloud you trust five things:</p>
+    <ol class="plain">
+      <li><strong>Intel.</strong> The processor, the TDX module and the quoting enclave. The guest's
+        keys come from the processor's random number generator.</li>
+      <li><strong>Google's firmware.</strong> It is measured, and Google signs the measurement, but
+        nobody outside Google can build it or read it. It shares the guest's address space the whole
+        time. On your own hardware you can build the firmware from source.</li>
+      <li><strong>The 4.2 MB image.</strong> It builds to the same bytes from source, and its
+        measurement is in the attestation quote.</li>
+      <li><strong>Four certificate authorities.</strong> Their roots are built into the image so it
+        can check the relays' TLS certificates.</li>
+      <li><strong>The toolchain.</strong> The Lean compiler and the C compiler and linker it ships
+        with.</li>
+    </ol>
+    <p class="wide" style="margin-top:16px">The cloud host (apart from its firmware), the network and the
+      feeder are not trusted with the bytes of an encrypted transaction. Any of them can still stop
+      the builder from working.</p>
+
+    <div class="note"><strong>The feeder is the weak point.</strong> It runs outside the TEE and nothing
+      measures it. It decides which public transactions the guest sees, and it tells the guest what
+      the head of the chain is. The guest checks state proofs against that header but does not follow
+      the chain itself. The feeder also picks every other transaction in a block, and it can ask for
+      as many blocks as it likes. It can't read an encrypted transaction, but by placing its own
+      transactions around one and watching the bid values that relays publish, it could probably
+      learn a lot about what that transaction does. Nobody has tested how much. Until someone does,
+      the claim here is "far less inside the TEE", and not "less to trust overall".</div>
+
+    <p class="wide" style="margin-top:16px">The relays see every block in full before a proposer signs
+      for it. That is true of every builder that bids through relays.</p>
+  </section>
+
+  <section id="missing">
+    <div class="eyebrow">Known problems</div>
+    <h2>What is missing or weak</h2>
+    <ul class="plain">
+      <li><strong>It is new and unreviewed.</strong> The first commit is from 16 November 2026. The
+        network stack, the TLS and the cryptography are all new code. Nobody outside the project has
+        read it, and it has not been fuzzed.</li>
+      <li><strong>Nothing about the builder is proved.</strong> It is tested. The EVM engine passes
+        Ethereum's execution test suites (4,723 files), the cryptography is checked against OpenSSL,
+        and every block is checked against reth.</li>
+      <li><strong>A fifth of the image is third-party code we have not reviewed.</strong> Jaune still
+        does the decoding of blocks and transactions, sender recovery and the precompiled
+        contracts.</li>
+      <li><strong>There is no memory protection inside the guest.</strong> Code pages are writable and
+        data pages are executable. The only exception is a guard region under the stack. Lean's own
+        bounds checks are what stand in the way of a bug.</li>
+      <li><strong>There is one feeder, on a home connection.</strong> If it goes down, the builder
+        stops.</li>
+      <li><strong>A restart means a new key.</strong> The guest generates its key at boot, and the
+        published record of that key is updated by hand.</li>
+      <li><strong>Some transactions are skipped.</strong> It leaves out blob transactions and calls to
+        the BLS12-381 and point-evaluation precompiles, because the guest runs those too slowly.</li>
+      <li><strong>Side channels are mostly unaddressed.</strong> Only the lowest layer of the BLS key
+        arithmetic was written to be constant-time.</li>
+      <li><strong>Certificate revocation is not checked</strong>, and the guest takes the current date
+        from the feeder.</li>
+    </ul>
+    <p class="wide" style="margin-top:16px">The
+      <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">threat model</a> covers
+      these at length.</p>
+  </section>
+
+  <section id="check">
+    <div class="eyebrow">Check it yourself</div>
+    <h2>From a bid on a relay back to the source code</h2>
+    <ol class="plain">
+      <li><strong>Find its bids.</strong> Flashbots, Ultrasound and Aestus publish the bids they
+        receive. Look for the builder key <code>0x96b099d9…928e3604</code>. The full key and a ready
+        link are in
+        <a href="https://github.com/posix4e/cluck/blob/main/docs/live/builder.txt">builder.txt</a>.</li>
+      <li><strong>Check that the key belongs to the guest.</strong> The
+        <a href="live.html">live page</a> verifies the guest's TDX quote in your browser and shows
+        that the quote commits to that key.</li>
+      <li><strong>Check that the guest is this program.</strong> Build the image from the commit named
+        in builder.txt and you get the same file, byte for byte. A
+        <a href="https://github.com/posix4e/cluck/actions/workflows/image.yml">GitHub workflow</a>
+        does this whenever that record changes and checks the quote against what it built.</li>
+      <li><strong>Send it something.</strong> The <a href="send.html">send page</a> encrypts a
+        transaction to the guest's key after checking a fresh quote. Anyone can use it. So far nobody
+        outside the project has.</li>
+    </ol>
+    <p class="wide" style="margin-top:16px">One limit: the live page takes the expected measurement
+      from a file we publish. For a check that does not rely on us, run
+      <code>scripts/gce-check</code> from the repository. It follows the quote's signatures to Intel's
+      root, asks Intel whether the platform is up to date, and checks Google's signature on the
+      firmware.</p>
+  </section>
+
+  <section id="run">
+    <div class="eyebrow">Run it yourself</div>
+    <h2>Build the image</h2>
+    <p class="wide">You need x86-64 Linux and Lean, installed through
+      <a href="https://github.com/leanprover/elan">elan</a>.</p>
+<pre>git clone https://github.com/posix4e/cluck && cd cluck/evm
+# fetch mathlib's prebuilt modules first: the command is in evm/README.md
+lake build
+scripts/build-efi tdx      # .lake/build/efi/tdx/evm-os/BOOTX64.EFI</pre>
+    <p class="wide" style="margin-top:16px">Running it needs a TDX machine, either your own or one on
+      Google Cloud. Feeding it needs a synced reth with a small patch, and a beacon node. The steps
+      are under
+      <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md#reproduce-it">"Reproduce it"</a>
+      in the full record.</p>
+  </section>
+
+  <footer>
+    <p>Updated 1 December 2026. The numbers on this page come from the
+      <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">full record</a>, which also says
+      how each was measured. If the two disagree, the record is right. Source:
+      <a href="https://github.com/posix4e/cluck">github.com/posix4e/cluck</a>.</p>
+  </footer>
+</main>
+</body>
+</html>

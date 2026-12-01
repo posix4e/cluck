@@ -26,9 +26,10 @@ A page for the OS, what an app on it is given, and the examples, with a picture 
 checked in a browser, is at <https://posix4e.github.io/cluck/> (`docs/`). The builder's own pages are under
 it.
 
-[REPORT.md](REPORT.md) is a short account of the builder in `evm/` for people who build blocks in trusted
-execution environments: what is inside the trust domain, what is still trusted, what it does on Google
-Cloud, and how to check a bid of its back to this source.
+The report on the builder in `evm/`, for people who build blocks in trusted execution environments, is
+at <https://posix4e.github.io/cluck/report.html>: what is inside the TEE, what is still trusted, what it
+does on Google Cloud, and how to check one of its bids back to this source. [REPORT.md](REPORT.md) is the
+full record behind it, with every number and how it was measured.
 
 What is done and what is left is in [TODO.md](TODO.md). What it defends against, and what it does not, is in
 [THREAT_MODEL.md](THREAT_MODEL.md). How to work on it is in [CONTRIBUTING.md](CONTRIBUTING.md). To build a

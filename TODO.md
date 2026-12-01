@@ -1475,6 +1475,13 @@ by the guest itself.
         them paid for.
       - Not shown by it: that the builder competes; a sealed transaction in a block from
         Google Cloud; when the proposer asked.
+      **The report as a page** (2026-12-01): <https://posix4e.github.io/cluck/report.html>
+      (`docs/report.html`), about 2,000 words where `REPORT.md` has 15,000, linked from the
+      other pages; `REPORT.md` stays as the full record. One figure on it stands nowhere
+      else: from 23:53 UTC on 2026-11-26 to 04:47 on 12-01, 30,271 slots went by and a bid
+      was sent in 29,807; 460 had no registration and four were built for with nothing sent;
+      667,543 blocks sent, every one judged valid (`tools/day.py` over the 104 records).
+      Not done: the page was not looked at in a browser before it was published.
     - **The door is open** (2026-11-25 18:41 UTC; `scripts/gce-door`, which says what it makes):
       <https://35-225-124-179.sslip.io>, on an e2-micro with Debian 12 beside the guest
       (`silo-door`, 10.0.2.20), Caddy from Debian in front with a certificate from Let's Encrypt,

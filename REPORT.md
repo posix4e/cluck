@@ -1,7 +1,7 @@
 # A block builder in a trust domain, with far less inside it
 
 A report on [`evm/`](evm/README.md), for people who build Ethereum blocks in trusted execution
-environments. Written 2026-11-24 and revised on the 25th, 26th, 27th and 28th. The runs the numbers come from are recorded in
+environments. Written 2026-11-24 and revised on the 25th, 26th, 27th and 28th, and on 2026-12-01. The runs the numbers come from are recorded in
 [TODO.md](TODO.md), most with their commands; some figures were counted from the runs' own records for
 this report and stand nowhere else. Those records are files on the machine that made them and are not
 published; the programs that count them are (`evm/builder/tools/`), and so are the keys every bid was signed with (under "Check it yourself"). What is weak is said here in short. It is said at length in the part of
@@ -50,7 +50,8 @@ the feeder had stopped itself, for refusals that are said in the record at the e
 
 Four things it is not. It is not a competitive builder: it sees only the public pool, and its blocks
 were worth a fifth to two fifths of the winning ones at the median, and as little as a twentieth
-summed (eleven measurements, below). It guards nothing private yet: the instance that is running holds a key for
+summed (eleven measurements, below). A proposer has taken one of its blocks with nothing paid for it,
+in some 29,650 slots bid in, and that block was not the best bid for its slot (under what it does). It guards nothing private yet: the instance that is running holds a key for
 signing bids, which guards no money, and though anybody can send it a sealed transaction since
 2026-11-25 (through a door described below), nobody outside has. And it is not the same shape as a builder with its node inside: here the node is outside
 the trust domain and hands the guest transactions with proofs of the state they touch. That is what lets
@@ -337,6 +338,26 @@ on as before. What this shows: a block built in that guest, on that cloud, is on
 and a proposer signs, and it is valid on the chain. What it does not show: that such a block wins
 unpaid. No sealed transaction was in it.
 
+A fifth was taken with nothing paid for it: block 26532817, slot 15772880, 04:16:23 UTC on
+2026-12-01, hash `0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7`, extra data
+`cluck`, built on Google Cloud by the same image under the same key. It holds 156 transactions from
+the public pool and used 7.9 million gas. The bid was 0.00271 ETH, which is those transactions' fees
+and nothing else: the button was not pressed, the feeder signed no payment, and the test wallet holds
+what it held before. Of the four relays the slot's proposer was registered at Flashbots' alone, and
+Flashbots' public list names the block as delivered under the builder key. It was the last of the
+slot's twenty-six rounds, and the relay's list has it received 0.65 s after the slot began.
+
+Why it was taken cannot be read from what is public, and it was not for being the best block.
+Flashbots' list of the bids it received for that slot holds 83, from fifteen keys. Ten of the other
+keys bid more than this one at some time in the slot, 0.00310 ETH at most, and seven had a higher bid
+received before ours, six of them within the 0.15 s before it. The list does not say when a bid had
+passed the relay's validation, nor when the proposer asked. Ours used 7.9 million gas where those
+seven used 19 to 30 million, and a smaller block may be through validation sooner: that would explain
+it, and it is a guess. What this shows: a block of this builder's can be taken on its bid alone, with
+nobody paying for it. What it does not show: that the builder competes. It is one slot of the 29,650
+this image had bid in by then, and what its blocks are worth beside the winning ones is under the
+numbers.
+
 ## Numbers
 
 **What runs now, and the record whole.** The image described above has bid since 23:53 UTC on
@@ -597,7 +618,8 @@ Where this is thinner than it looks:
 
 ## What is not done
 
-- **It does not win.** No private order flow, no bundles, no blobs, nothing paid to the proposer beyond
+- **It does not win.** One block in some 29,650 slots bid in was taken unpaid, and by the relay's
+  list it was not the best bid for its slot (under what it does). No private order flow, no bundles, no blobs, nothing paid to the proposer beyond
   what the block earns. None of that is shown, and bundles and a payment signed inside would be new code
   inside; how much has not been measured.
 - **Nobody has tested what the feeder can learn about a sealed transaction.** The feeder sees no
@@ -607,8 +629,9 @@ Where this is thinner than it looks:
   feeder. Until then the claim is the narrow one at the top.
 - **It is not fast.** One core, one block at a time, a third of a second a round. Its last bid of a
   slot reaches a relay about 0.6 s after the slot begins (0.4 s until 2026-11-28); of 88 taken
-  bids looked up, 85 reached theirs later than 0.85 s after (under the numbers). The one block of
-  its own that a proposer took from Google Cloud was paid for (under what it does).
+  bids looked up, 85 reached theirs later than 0.85 s after (under the numbers). Of the two blocks of
+  its own that a proposer took from Google Cloud, one was paid for and the other was not the highest
+  bid the relay lists for its slot (under what it does).
 - **A slot's last round can come to nothing, and the bid before it then stands.** A slot's last
   round is begun as late as will fit. On earlier images its block sometimes came out with nothing in
   it and was kept back, and the slot's last bid was then about three seconds old: in one slot of

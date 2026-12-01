@@ -113,7 +113,7 @@
     <div class="fact"><b>4.2 MB</b><span>the whole guest: one EFI program. No kernel, no C library, no OpenSSL, no shell, one listening port</span></div>
     <div class="fact"><b>0.8% C</b><span>by the file it was compiled from, and that C reads no frame, no request and no certificate. The rest is compiled Lean, which carries C of Lean's own: see the table</span></div>
     <div class="fact"><b>About 20 blocks a slot</b><span>built and signed about three times a second, each posted to the relays the slot's proposer is registered with</span></div>
-    <div class="fact"><b>Block 26513991</b><span>built in the trust domain on Google Cloud and proposed, 28 November 2026. It was paid for</span></div>
+    <div class="fact"><b>Block 26532817</b><span>built in the trust domain on Google Cloud and proposed, 1 December 2026, with nothing paid for it. It was not the best bid for its slot</span></div>
   </div>
 
   <section id="claim">
@@ -196,7 +196,9 @@
 
   <section id="block">
     <div class="eyebrow">What it has done</div>
-    <h2>A block built on Google Cloud is on mainnet</h2>
+    <h2>Two blocks built on Google Cloud are on mainnet</h2>
+    <p class="wide">The first was paid for. The second, three days later, was not. The first is set out
+      here, and the second after it.</p>
     <div class="block">
       <dl>
         <dt>Block</dt><dd><a href="https://etherscan.io/block/26513991">26513991</a>, slot 15754002, 28 November 2026, 13:20:47 UTC</dd>
@@ -222,6 +224,22 @@
     <p class="wide"><strong>What it shows:</strong> a block built in that guest, on that cloud, is one that
       relays pass on and a proposer signs, and it is valid on the chain. <strong>What it does not
       show:</strong> that such a block wins unpaid. No sealed transaction was in it.</p>
+    <p class="wide"><strong>One block has been taken with nothing paid for it.</strong> On 1 December
+      2026 at 04:16:23 UTC a proposer took block
+      <a href="https://etherscan.io/block/26532817">26532817</a> (slot 15772880, hash
+      <code>0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7</code>), built by the
+      same guest under the same key: 156 transactions from the public pool, 7.9 million gas. The bid was
+      0.00271 ETH, which is those transactions' fees and nothing else. Nobody added a payment.
+      <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15772880">Flashbots' relay lists it</a>
+      as delivered.</p>
+    <p class="wide"><strong>It was not the best bid for its slot.</strong> The relay's list of
+      <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/builder_blocks_received?slot=15772880">the bids it received</a>
+      holds higher ones from ten other builders, 0.00310 ETH at most, and seven of them had a higher bid
+      in before ours. The list does not say when a bid had passed the relay's validation or when the
+      proposer asked, so why ours was taken cannot be read from what is public. Ours was a small block,
+      which may be through validation sooner: that is a guess. <strong>What it shows:</strong> a block of
+      this builder's can be taken on its bid alone. <strong>What it does not show:</strong> that the
+      builder competes. It is one slot of about 29,650 it had bid in by then.</p>
     <p class="wide">Three earlier blocks (26463293, 26465583 and 26470277, 21 and 22 November) were built
       by earlier images on a machine of the project's own, each paid for with 0.02 ETH. Two of them hold
       a transaction that was sealed to the guest and that the feeder carried without seeing. In both the
@@ -288,8 +306,9 @@
       builder that bids through relays.</p>
 
     <div class="note"><strong>What this is not.</strong>
-      It is not a competitive builder: it sees only the public pool, and the one block proposers have
-      taken from Google Cloud was paid for.
+      It is not a competitive builder: it sees only the public pool. Of the two blocks proposers have
+      taken from Google Cloud, one was paid for, and the other is one slot of about 29,650 and was not
+      the best bid for it.
       It guards nothing private yet: the running instance holds a key for signing bids, which guards no
       money, and no stranger has sent it a sealed transaction.
       It is not the same shape as a builder with its node inside: one machine outside chooses every other

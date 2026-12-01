@@ -1451,6 +1451,30 @@ by the guest itself.
         proposer asked.
       Not built: a page with the button on
       it (it is a command), and anything that tells a sender their transaction went in.
+      **A block taken with nothing paid for it** (2026-12-01 04:16:23 UTC): block 26532817,
+      slot 15772880, hash `0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7`,
+      extra data `cluck`, 156 transactions, 7,902,103 gas, fee recipient `0xC457E678…69959D`.
+      The button was not pressed and no round of the slot carried a payment.
+      - Checked: the node here has the block under that hash, and the hash is the one in the
+        feed's record of the slot (`landed`, `payment_hashes` empty); Flashbots' relay lists
+        it as delivered, slot, hash, 156 transactions and value 0.002713460967075731 ETH,
+        under the running guest's key `0x96b099d9…928e3604`. The proposer was registered at
+        Flashbots' alone of the four, so the slot's blocks went nowhere else. The wallet
+        holds 0.21702 ETH as before, nothing armed, nothing spoken for.
+      - The slot: twenty-six rounds, all valid, the last worth 0.00271 ETH; Flashbots' list
+        has it received 0.647 s after the slot began, and the two before it 0.634 and 1.145 s
+        before (0.00237 and 0.00211 ETH).
+      - It was not the best bid on that list: 83 bids of fifteen keys for the slot, the
+        highest 0.00310 ETH (received 1.03 s after the slot began), fourteen bids of ten
+        other keys higher than ours, and seven keys whose latest bid when ours came in was
+        higher (0.00274 to 0.00289 ETH, six of them received 0.02 to 0.15 s before ours,
+        19 to 30 million gas each). The list does not say when a bid passed validation or
+        when the proposer asked, so why ours was taken is not known; that a block of 7.9
+        million gas is validated sooner is a guess.
+      - By then this image had bid in 29,656 slots since 23:53 UTC on 2026-11-26, one of
+        them paid for.
+      - Not shown by it: that the builder competes; a sealed transaction in a block from
+        Google Cloud; when the proposer asked.
     - **The door is open** (2026-11-25 18:41 UTC; `scripts/gce-door`, which says what it makes):
       <https://35-225-124-179.sslip.io>, on an e2-micro with Debian 12 beside the guest
       (`silo-door`, 10.0.2.20), Caddy from Debian in front with a certificate from Let's Encrypt,

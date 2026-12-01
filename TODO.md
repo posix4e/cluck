@@ -2364,7 +2364,8 @@ by the guest itself.
     transactions go in, which this builder has not made so far), or fees to an account of the
     guest's own and a last transaction signed in the guest that pays the proposer (new code
     inside, and that transaction's gas comes out of every bid).
-  - Spent so far on Compute Engine for this: about forty-one dollars by 2026-11-30 00:45 UTC (of
+  - Spent so far on Compute Engine for this: about forty-eight dollars by 2026-12-01 03:45 UTC, all
+    but a dollar of it in November (of
     the 500 a month agreed; reckoned from hours run, not read off a bill); the builder's machine
     is 23 cents an hour, about 170 dollars a month, and the door's about ten a month. A subnet (`silo-10-0-2`), a
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network

@@ -6,7 +6,7 @@
 <title>cluck: a block builder with far less inside it</title>
 <meta name="description" content="An Ethereum block builder that is one Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud, with no Linux under it. What it is, what it has done, what you still have to trust, and how to check it.">
 <meta property="og:title" content="A block builder in a trust domain, with far less inside it">
-<meta property="og:description" content="One Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud: no kernel, no C library, no shell. It bids through four relays, slot after slot, and a block it built is on mainnet. What that shows and what it does not.">
+<meta property="og:description" content="One Lean program of 4.2 MB in an Intel TDX trust domain on Google Cloud: no kernel, no C library, no shell. It bids through four relays, slot after slot, and two blocks it built there are on mainnet. What that shows and what it does not.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -92,7 +92,7 @@
     <nav>
       <a href="#how">How it works</a><a href="#block">The block</a><a href="#numbers">Numbers</a>
       <a href="#trust">Trust</a><a href="#check">Check it</a>
-      <a href="live.html">Live</a><a href="https://github.com/posix4e/cluck">GitHub</a>
+      <a href="report.html">Report</a><a href="live.html">Live</a><a href="https://github.com/posix4e/cluck">GitHub</a>
     </nav>
   </div>
 
@@ -101,7 +101,7 @@
     Where a builder has said what that is, it is a Linux image: a kernel, an init system, a C library, a
     TLS library, an execution client and the builder. This one is <strong>a single program of 4.2 MB,
     written in Lean, with nothing else above the firmware</strong>. It runs in an Intel TDX trust domain
-    on Google Cloud, bids through four relays in nearly every slot, and a block it built there is on
+    on Google Cloud, bids through four relays in nearly every slot, and two blocks it built there are on
     mainnet.</p>
   <div class="actions">
     <a class="button main" href="live.html">Check the running one in your browser</a>
@@ -373,7 +373,7 @@ scripts/build-efi tdx                 # .lake/build/efi/tdx/evm-os/BOOTX64.EFI</
   </section>
 
   <footer>
-    <p>Written 28 November 2026. The numbers here are from
+    <p>Written 28 November 2026; updated 1 December 2026. The numbers here are from
       <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">REPORT.md</a>, which has the rest of
       them and says where each comes from; where this page and the report differ, the report is right.
       What is weak is said at length in

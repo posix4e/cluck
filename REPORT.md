@@ -49,8 +49,8 @@ asked) back to the source it was built from; how is below, with where that is th
 the feeder had stopped itself, for refusals that are said in the record at the end.)
 
 Four things it is not. It is not a competitive builder: it sees only the public pool, and its blocks
-were worth a fifth to two fifths of the winning ones at the median, and as little as a twentieth
-summed (eleven measurements, below). A proposer has taken one of its blocks with nothing paid for it,
+were worth 18% to 45% of the winning ones at the median, and 4.5% to 31% summed
+(twelve measurements, below). A proposer has taken one of its blocks with nothing paid for it,
 in some 29,650 slots bid in, and that block was not the best bid for its slot (under what it does). It guards nothing private yet: the instance that is running holds a key for
 signing bids, which guards no money, and though anybody can send it a sealed transaction since
 2026-11-25 (through a door described below), nobody outside has. And it is not the same shape as a builder with its node inside: here the node is outside
@@ -378,6 +378,10 @@ its numbers are of images that no longer run.
 hour), fed over the internet from a node 12 ms away, bidding at four relays with nothing paid for a
 win:
 
+- **Through 04:47 UTC on 2026-12-01**, from 23:53 UTC on 2026-11-26 (`evm/builder/tools/day.py` over the
+  104 records): 30,271 slots went by and a bid was sent in 29,807, 98.5%; in 460 no relay held a
+  registration from the proposer, and four were built for with nothing sent. 667,543 blocks sent, every
+  one judged valid afterwards.
 - **Its first hour there**, from 23:53 UTC on the 26th: 300
   slots went by and a bid was sent in 295, 98.3%; in the other five no relay held a registration
   from the proposer, and no slot was built for with nothing sent. 5,795 blocks built and 5,166

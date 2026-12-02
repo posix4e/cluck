@@ -198,6 +198,10 @@ lean_exe «gcp-probe» where
   root := `GcpProbe
   moreLinkObjs := #[platformHosted, efiHosted]
 
+lean_exe «gpu-probe» where
+  root := `GpuProbe
+  moreLinkObjs := #[platformHosted, efiHosted]
+
 lean_exe «flat-gce» where
   root := `FlatGce
   moreLinkObjs := #[platformHosted, efiHosted]

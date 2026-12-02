@@ -3824,6 +3824,58 @@ Not done:
 - [ ] More than one request at a time, or anything else while one runs: the machine reads no packet until
       the import returns.
 
+## A graphics card in the trust domain, for a language model
+
+What this is for: private inference with proof. A language model (Qwen) runs on a graphics card
+driven from the unikernel in a trust domain, prompts sealed to the guest's key as sealed transactions
+are, and the quote covering the small program and a hash of the weights. On the graphics card and not
+the processor, and fast, by the owner's choice (2026-12-02). Branch `gpu`; nothing of it is in `main`.
+
+The hard part is "private". With the card in its ordinary mode everything a guest sends it crosses
+memory the host reads. Privacy needs the card's confidential mode, in which the guest checks the
+card's own attestation and encrypts everything to it. The handshake is in NVIDIA's open kernel source;
+how programs are launched in that mode is not published, the open Linux driver leaves it out, and
+nobody outside NVIDIA is known to have done it. So the private end state may not be reachable with a
+driver of our own. The work is ordered to find that out cheaply.
+
+What it costs the claim, if it is reached: NVIDIA's firmware for the card (closed, 52 MB compressed)
+and the card itself become trusted, on the card's own attestation; and the programs that run on the
+card are not Lean, but compiled by Mesa's compiler on a build machine and carried in the image.
+
+Done, on the machine this was made on (one H100, PCI 10de:2321, passed through with vfio-pci), on
+2026-12-02:
+
+- **The unikernel finds the card in a trust domain.** `gpu-probe` (`GpuProbe.lean`,
+  `scripts/run-gpu`), under QEMU 10.2.1 with the firmware told to leave 256 GiB above 4 GiB for
+  address ranges: 8 PCI devices, the card claimed as a second device beside the place a network card
+  would have, 256 MiB of memory shared with it (about 2.3e9 ticks to share), windows of 16 MiB,
+  128 GiB and 32 MiB, boot register 0 = `180000a1` and boot register 42 = `180a1000`, which are the
+  values Linux reads from the same card in an ordinary VM. A register read through the firmware costs
+  about 28,000 ticks. It reads only: nothing is started on the card.
+- **The speed to beat.** An ordinary Linux VM (not a trust domain) with NVIDIA's driver 580.196.07,
+  CUDA 13.0 and llama.cpp, weights as 16-bit floats, `llama-bench -ngl 99 -p 512 -n 128 -r 3`:
+  Qwen3-0.6B 633 generated tokens a second (55,600 prompt tokens a second, which varied by half);
+  Qwen3-4B 213 generated (23,600 prompt). The card in its ordinary mode.
+- **The open Linux driver starts this card.** Linux 7.0.0-44 with nouveau and the firmware files
+  `nvidia/gh100/gsp/{gsp,fmc,bootloader}-570.144.bin` in an ordinary VM: "NVIDIA GH100 (180000a1)",
+  "gsp: RM version: 570.144", 95,830 MiB, about two seconds from probe to ready. This is the sequence
+  a driver in Lean would follow (nouveau's `fsp/gh100.c`, `gsp/gh100.c`, `gsp/rm/r535`, `r570`).
+- **The open Vulkan driver takes the card** when told to (`NVK_I_WANT_A_BROKEN_VULKAN_DRIVER=1`, Mesa
+  25.2.8): "NVIDIA H100 NVL (NVK GH100)", with 16-bit floats and its matrix units offered.
+
+Not done, and what stands in the way:
+
+- **The open stack computes wrong answers here.** llama.cpp's Vulkan backend on that driver runs both
+  models at speeds like CUDA's (Qwen3-0.6B 296 generated tokens a second, Qwen3-4B 265) and the text
+  is nonsense, with 16-bit floats and the matrix units switched off as well; the same file with no
+  graphics card answers rightly. Which part is wrong (Mesa's compiler for this chip, the Vulkan
+  driver, or llama.cpp's use of it) is not yet known. Until a program compiled by Mesa gives right
+  answers on this card there is no source of card programs but NVIDIA's closed compiler.
+- tinygrad's own NVIDIA backend, which carries Mesa's compiler too, does not list this chip family;
+  with its lists widened it starts and then its first copy hangs. Not pursued further yet.
+- The card's confidential mode: not yet switched on, nothing tried in it.
+- Starting the firmware from Lean, a program on the card from Lean, the model: not begun.
+
 ## The OS
 
 Lean all the way down, booting in a Nitro Enclave with no Linux, no libc and no AWS-supplied boot files,

@@ -1,4 +1,4 @@
-import Kernel.Hw
+import Kernel.HwSecond
 import Platform
 
 /-! Looks for an NVIDIA graphics card among the PCI devices the firmware offers on the EFI target and
@@ -37,9 +37,13 @@ def main : IO UInt32 := do
   for bar in [0:6] do
     let raw ← Hw.config index (0x10 + 4 * bar).toUInt32 4
     say s!"  range {bar} in configuration: {hex raw.toNat 8}"
-  if !(← Hw.claim index) then say "gpu-probe: the card could not be claimed"; return 1
-  say "gpu-probe: claimed"
-  let windows ← Hw.windows
+  -- Claimed as the second device, as a driver beside a network card would, with as much shared memory
+  -- as the card's firmware image and queues will want.
+  let arena : USize := 256 * 1024 * 1024
+  let before ← Hw.ticks
+  if !(← Hw.claimSecond index arena) then say "gpu-probe: the card could not be claimed"; return 1
+  say s!"gpu-probe: claimed as the second device, {arena} bytes shared, in {(← Hw.ticks) - before} ticks"
+  let windows ← Hw.windowsSecond
   for w in windows do
     if w.size != 0 then say s!"  window at {hex w.base.toNat 12}: {w.size} bytes"
   let some registers := windows[0]? | do say "gpu-probe: no windows"; return 1
@@ -56,12 +60,16 @@ def main : IO UInt32 := do
     if (← Hw.read registers.base 4) != boot0 then steady := false
   let after ← Hw.ticks
   say s!"  a hundred more reads: {if steady then "the same" else "NOT the same"}, {(after - before) / 100} ticks each"
-  -- The shared memory: a page, written and read back.
-  let page ← Hw.alloc 4096
-  if page == 0 then say "gpu-probe: no shared memory"; return 1
+  -- The shared memory: all of it handed out, and its first and last pages written and read back.
+  let whole ← Hw.allocSecond arena
+  if whole == 0 then say "gpu-probe: no shared memory"; return 1
+  if (← Hw.allocSecond 4096) != 0 then say "gpu-probe: more shared memory was handed out than there is"; return 1
   let pattern := ByteArray.mk ((Array.range 64).map fun i => (i * 7 + 1).toUInt8)
-  Hw.store (page + 100) pattern
-  let back ← Hw.load (page + 100) 64
-  say s!"  shared memory at {hex page.toNat 12}: {if back == pattern then "holds what is put there" else "does NOT hold what is put there"}"
+  let last := whole + arena.toUInt64 - 4096
+  Hw.store (whole + 100) pattern
+  Hw.store (last + 4032) pattern
+  let front ← Hw.load (whole + 100) 64
+  let back ← Hw.load (last + 4032) 64
+  say s!"  shared memory at {hex whole.toNat 12}: {if front == pattern && back == pattern then "holds what is put there, first page and last" else "does NOT hold what is put there"}"
   say "gpu-probe: done"
   return 0

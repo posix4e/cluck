@@ -56,6 +56,15 @@ firmware's driver. What that C exposes, and what stands in the way:
 - The firmware's driver for the device is disconnected when the device is claimed, and the device is
   held so that the firmware cannot bind it again. An image that claims the network card no longer has
   the firmware's network driver under it at all.
+- A program may claim a second device beside the first (`Kernel/HwSecond.lean`): a graphics card passed
+  through from the host, so far, and only by a probe that reads two of its registers (`gpu-probe`). It
+  has windows and an arena of its own, the arena as large as the program asks for, up to a limit fixed
+  when the image is built (1 GiB). The same checks apply: a register must lie in a window of the device
+  the address names, and memory copied in or out must lie in what one of the two arenas has handed out.
+  The two arenas are not kept apart from each other by the C: a driver that mixes up two addresses can
+  point one device at memory shared with the other. Both are memory the host reads and writes anyway.
+  Such a card is the host's hardware, and with the card in its ordinary mode everything a guest sends
+  it or is sent by it crosses that shared memory: nothing given to the card is private from the host.
 - The driver for the network card keeps to that: it copies what the card has finished out of the shared
   memory once and looks only at its copy; the count of finished buffers is cut to the queue's size, a
   buffer's number is taken modulo the size, a length is cut to the buffer's; it never reads a descriptor

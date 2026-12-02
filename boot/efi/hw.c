@@ -10,6 +10,12 @@ What can be reached is one PCI device that Lean chose and claimed, through the f
   - an arena of memory the device may be pointed at, got from the firmware when the device is claimed, in
     and out of which bytes are copied, every address checked against what has been handed out.
 
+And, for a program that drives a second card beside its network card (Kernel/HwSecond.lean), one more
+device claimed the same way, with windows and an arena of its own, the arena as large as the program
+asks for. This file lets bytes in and out of the two arenas only; what a card does with an address it is
+given is the card's business and the host's, and in a trust domain neither can reach memory that was
+not shared.
+
 Nothing here decides anything about what it reads: which device to claim, what its capabilities mean, what
 a register or a ring holds, is all Lean (Kernel/Net/VirtioNet.lean). Lean never gets a pointer.
 
@@ -28,13 +34,25 @@ is copied out of it is to be treated as the host's word.
 
 static const Guid pci_guid = {0x4cf5b200, 0x68b8, 0x4ca5, {0x9e,0xec,0xb2,0x3e,0x3f,0x50,0x02,0x9a}};
 
+// The most a second device's arena may be: a card's firmware image and its queues, with room over.
+#ifndef BOOT_SECOND_DEVICE_BYTES
+#define BOOT_SECOND_DEVICE_BYTES (1024u << 20)
+#endif
+
+// A claimed device: the first is slot 0, the second slot 1.
+typedef struct {
+    PciIo *pci;
+    size_t index;
+    uint64_t window_size[6];
+    uint64_t window_start[6];
+    uint8_t *arena;
+    size_t arena_bytes;
+    size_t arena_used;
+} Device;
+
 static Handle *found;
 static size_t found_count;
-static PciIo *device;
-static uint64_t window_size[6];
-static uint64_t window_start[6];
-static uint8_t *arena;
-static size_t arena_used;
+static Device devices[2];
 
 static void find(void) {
     if (found) return;
@@ -58,8 +76,12 @@ uint32_t silo_hw_config(size_t index, uint32_t offset, uint8_t width) {
     PciIo *pci = NULL;
     uint32_t value = 0;
     if (index >= found_count || offset > 4096 - width) rt_stop("a driver reached past the PCI devices there are");
-    if (device && found[index] == NULL) pci = device;
-    else if (efi_system_table->boot->open_protocol(found[index], &pci_guid, (void **)&pci, efi_image_handle, NULL, 2) != 0 || !pci)
+    if (found[index] == NULL) {
+        // One that was claimed: asked through the claim, which is the only way left to it.
+        for (size_t slot = 0; slot < 2; slot++)
+            if (devices[slot].pci && devices[slot].index == index) pci = devices[slot].pci;
+        if (!pci) return 0xffffffff;
+    } else if (efi_system_table->boot->open_protocol(found[index], &pci_guid, (void **)&pci, efi_image_handle, NULL, 2) != 0 || !pci)
         return 0xffffffff;
     if (pci->config_read(pci, width_code(width), offset, 1, &value) != 0) return 0xffffffff;
     return value;
@@ -71,10 +93,12 @@ typedef struct __attribute__((packed)) {
     uint64_t granularity, minimum, maximum, translation, size;
 } Range;
 
-uint8_t silo_hw_claim(size_t index) {
+static uint8_t claim(size_t slot, size_t index, size_t arena_bytes) {
     find();
     BootServices *bs = efi_system_table->boot;
-    if (device || index >= found_count) return 0;
+    Device *device = &devices[slot];
+    if (device->pci || index >= found_count || !found[index]) return 0;
+    if (arena_bytes == 0 || (arena_bytes & 4095) != 0) return 0;
     Handle handle = found[index];
     // The firmware's own drivers let go of it, and it is opened so that none can take it back.
     bs->disconnect(handle, NULL, NULL);
@@ -84,58 +108,81 @@ uint8_t silo_hw_claim(size_t index) {
     if (pci->attributes(pci, 2, 0x0200 | 0x0400, NULL) != 0) return 0;
     for (uint8_t bar = 0; bar < 6; bar++) {
         Range *range = NULL;
-        window_size[bar] = 0;
-        window_start[bar] = 0;
+        device->window_size[bar] = 0;
+        device->window_start[bar] = 0;
         if (pci->bar_attributes(pci, bar, NULL, (void **)&range) != 0 || !range) continue;
-        if (range->tag == 0x8a && range->kind == 0) { window_size[bar] = range->size; window_start[bar] = range->minimum; }
+        if (range->tag == 0x8a && range->kind == 0) {
+            device->window_size[bar] = range->size;
+            device->window_start[bar] = range->minimum;
+        }
         bs->free_pool(range);
     }
     void *host = NULL;
-    size_t bytes = BOOT_DEVICE_BYTES;
+    size_t bytes = arena_bytes;
     uint64_t address = 0;
     void *mapping = NULL;
-    if (pci->allocate_buffer(pci, 0, 4, BOOT_DEVICE_BYTES / 4096, &host, 0) != 0 || !host) return 0;
+    if (pci->allocate_buffer(pci, 0, 4, arena_bytes / 4096, &host, 0) != 0 || !host) return 0;
     // Mapped as memory both sides read and write. The address the device is to use must be the one it has
     // here: Lean is told one address, not two.
-    if (pci->map(pci, 2, host, &bytes, &address, &mapping) != 0 || bytes != BOOT_DEVICE_BYTES ||
+    if (pci->map(pci, 2, host, &bytes, &address, &mapping) != 0 || bytes != arena_bytes ||
         address != (uint64_t)(uintptr_t)host) return 0;
-    memset(host, 0, BOOT_DEVICE_BYTES);
-    arena = host;
-    arena_used = 0;
-    device = pci;
+    memset(host, 0, arena_bytes);
+    device->arena = host;
+    device->arena_bytes = arena_bytes;
+    device->arena_used = 0;
+    device->index = index;
+    device->pci = pci;
     found[index] = NULL;
     return 1;
 }
 
-// Window `i` is given the made-up base (i + 1) << 32, so that an address says which window it is in.
-lean_obj_res silo_hw_windows(void) {
+uint8_t silo_hw_claim(size_t index) { return claim(0, index, BOOT_DEVICE_BYTES); }
+
+// A second device, beside the first, with `arena_bytes` of memory shared with it: a whole number of
+// pages, and no more than this image was built to allow.
+uint8_t silo_hw_claim_second(size_t index, size_t arena_bytes) {
+    if (arena_bytes > BOOT_SECOND_DEVICE_BYTES) return 0;
+    return claim(1, index, arena_bytes);
+}
+
+// Window `i` of the first device is given the made-up base (i + 1) << 32, and of the second
+// (i + 9) << 32, so that an address says which device and which window it is in.
+static lean_obj_res windows(size_t slot) {
     lean_object *r = lean_alloc_array(12, 12);
     for (size_t i = 0; i < 6; i++) {
-        lean_array_cptr(r)[2 * i] = lean_box_uint64((uint64_t)(i + 1) << 32);
-        lean_array_cptr(r)[2 * i + 1] = lean_box_uint64(device ? window_size[i] : 0);
+        lean_array_cptr(r)[2 * i] = lean_box_uint64((uint64_t)(slot * 8 + i + 1) << 32);
+        lean_array_cptr(r)[2 * i + 1] = lean_box_uint64(devices[slot].pci ? devices[slot].window_size[i] : 0);
     }
     return r;
 }
 
-static uint8_t window_of(uint64_t address, uint8_t width) {
-    uint64_t bar = (address >> 32) - 1, offset = address & 0xffffffff;
-    if (!device || bar >= 6 || (offset & (width - 1)) != 0 || window_size[bar] < width || offset > window_size[bar] - width)
+lean_obj_res silo_hw_windows(void) { return windows(0); }
+lean_obj_res silo_hw_windows_second(void) { return windows(1); }
+
+// Which device and which of its windows an address is in. Stops the machine if it is in none.
+static Device *window_of(uint64_t address, uint8_t width, uint8_t *bar_out) {
+    uint64_t number = (address >> 32) - 1, slot = number >> 3, bar = number & 7, offset = address & 0xffffffff;
+    if ((address >> 32) == 0 || slot >= 2 || bar >= 6 || !devices[slot].pci || (offset & (width - 1)) != 0 ||
+        devices[slot].window_size[bar] < width || offset > devices[slot].window_size[bar] - width)
         rt_stop("a driver reached for a register outside every window of its device");
-    return (uint8_t)bar;
+    *bar_out = (uint8_t)bar;
+    return &devices[slot];
 }
 
 uint32_t silo_hw_read(uint64_t address, uint8_t width) {
     uint32_t code = width_code(width), value = 0;
-    uint8_t bar = window_of(address, width);
-    if (device->mem_read(device, code, bar, address & 0xffffffff, 1, &value) != 0)
+    uint8_t bar = 0;
+    PciIo *pci = window_of(address, width, &bar)->pci;
+    if (pci->mem_read(pci, code, bar, address & 0xffffffff, 1, &value) != 0)
         rt_stop("the firmware would not read a device register");
     return value;
 }
 
 lean_obj_res silo_hw_write(uint64_t address, uint8_t width, uint32_t value) {
     uint32_t code = width_code(width);
-    uint8_t bar = window_of(address, width);
-    if (device->mem_write(device, code, bar, address & 0xffffffff, 1, &value) != 0)
+    uint8_t bar = 0;
+    PciIo *pci = window_of(address, width, &bar)->pci;
+    if (pci->mem_write(pci, code, bar, address & 0xffffffff, 1, &value) != 0)
         rt_stop("the firmware would not write a device register");
     return lean_box(0);
 }
@@ -143,13 +190,16 @@ lean_obj_res silo_hw_write(uint64_t address, uint8_t width, uint32_t value) {
 uint32_t silo_hw_read32(uint64_t address) { return silo_hw_read(address, 4); }
 lean_obj_res silo_hw_write32(uint64_t address, uint32_t value) { return silo_hw_write(address, 4, value); }
 
-uint64_t silo_hw_alloc(size_t size) {
+static uint64_t alloc(Device *device, size_t size) {
     size_t rounded = (size + 4095) & ~(size_t)4095;
-    if (!arena || size == 0 || rounded < size || rounded > BOOT_DEVICE_BYTES - arena_used) return 0;
-    uint8_t *block = arena + arena_used;
-    arena_used += rounded;
+    if (!device->arena || size == 0 || rounded < size || rounded > device->arena_bytes - device->arena_used) return 0;
+    uint8_t *block = device->arena + device->arena_used;
+    device->arena_used += rounded;
     return (uint64_t)(uintptr_t)block;
 }
+
+uint64_t silo_hw_alloc(size_t size) { return alloc(&devices[0], size); }
+uint64_t silo_hw_alloc_second(size_t size) { return alloc(&devices[1], size); }
 
 // Only memory that has been handed out can be read or written, not the whole arena.
 static uint8_t *device_memory(uint64_t address, size_t size);
@@ -160,10 +210,13 @@ static uint8_t *device_memory(uint64_t address, size_t size);
 uint8_t *silo_hw_shared(uint64_t address, size_t size) { return device_memory(address, size); }
 
 static uint8_t *device_memory(uint64_t address, size_t size) {
-    uint64_t start = (uint64_t)(uintptr_t)arena;
-    if (!arena || address < start || address - start > arena_used || size > arena_used - (address - start))
-        rt_stop("a driver reached for memory outside what it shares with its device");
-    return (uint8_t *)(uintptr_t)address;
+    for (size_t slot = 0; slot < 2; slot++) {
+        uint64_t start = (uint64_t)(uintptr_t)devices[slot].arena;
+        size_t used = devices[slot].arena_used;
+        if (devices[slot].arena && address >= start && address - start <= used && size <= used - (address - start))
+            return (uint8_t *)(uintptr_t)address;
+    }
+    rt_stop("a driver reached for memory outside what it shares with its device");
 }
 
 // Bytes copied by the processor's own instruction for it, which on those that have trust domains is as
@@ -235,9 +288,10 @@ lean_obj_res silo_hw_store16(uint64_t address, uint16_t value) {
 // writes those directly, and so does this. The register must be in a window of the claimed device, like
 // any other; where it is in the machine's addresses is the firmware's word.
 lean_obj_res silo_hw_write_direct(uint64_t address, uint32_t value) {
-    uint8_t bar = window_of(address, 4);
-    if (!window_start[bar]) rt_stop("a driver wrote directly to a window the firmware gave no place for");
-    *(volatile uint32_t *)(uintptr_t)(window_start[bar] + (address & 0xffffffff)) = value;
+    uint8_t bar = 0;
+    Device *device = window_of(address, 4, &bar);
+    if (!device->window_start[bar]) rt_stop("a driver wrote directly to a window the firmware gave no place for");
+    *(volatile uint32_t *)(uintptr_t)(device->window_start[bar] + (address & 0xffffffff)) = value;
     return lean_box(0);
 }
 

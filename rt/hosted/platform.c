@@ -115,6 +115,9 @@ lean_obj_res silo_hw_store(uint64_t address, b_lean_obj_arg bytes) { (void)addre
 size_t silo_hw_devices(void) { return 0; }
 uint32_t silo_hw_config(size_t index, uint32_t offset, uint8_t width) { (void)index; (void)offset; (void)width; return 0xffffffff; }
 uint8_t silo_hw_claim(size_t index) { (void)index; return 0; }
+uint8_t silo_hw_claim_second(size_t index, size_t arena_bytes) { (void)index; (void)arena_bytes; return 0; }
+lean_obj_res silo_hw_windows_second(void) { return lean_alloc_array(0, 0); }
+uint64_t silo_hw_alloc_second(size_t size) { (void)size; no_hardware(); }
 uint32_t silo_hw_read(uint64_t address, uint8_t width) { (void)address; (void)width; no_hardware(); }
 lean_obj_res silo_hw_write(uint64_t address, uint8_t width, uint32_t value) { (void)address; (void)width; (void)value; no_hardware(); }
 lean_obj_res silo_hw_load_into(uint64_t address, lean_obj_arg bytes, size_t at, size_t size) { (void)address; (void)bytes; (void)at; (void)size; no_hardware(); }

@@ -1,273 +1,310 @@
-# A block builder in a trust domain, with far less inside it
+# A block builder in Intel TDX, with far less inside it
 
-A report on [`evm/`](evm/README.md), for people who build Ethereum blocks in trusted execution
-environments. Written 2026-11-24 and revised on the 25th, 26th, 27th and 28th, and on 2026-12-01. The runs the numbers come from are recorded in
-[TODO.md](TODO.md), most with their commands; some figures were counted from the runs' own records for
-this report and stand nowhere else. Those records are files on the machine that made them and are not
-published; the programs that count them are (`evm/builder/tools/`), and so are the keys every bid was signed with (under "Check it yourself"). What is weak is said here in short. It is said at length in the part of
-[THREAT_MODEL.md](THREAT_MODEL.md) headed "The EVM service", which is kept as a dated record and is
-right where the two differ; the rest of that file is about the same OS on other machines.
+This is a report on [`evm/`](evm/README.md) for people who build Ethereum blocks in trusted execution
+environments (TEEs). It was written on 2026-11-24, revised on the 25th, 26th, 27th and 28th and on
+2026-12-01, and reworded on 2026-12-03. A [shorter version](https://posix4e.github.io/cluck/report.html)
+is on the project's site.
+
+The runs behind the numbers are recorded in [TODO.md](TODO.md), most with their commands. Some figures
+were counted from the runs' own records for this report and appear nowhere else. Those records are
+files on the machine that made them and are not published. The programs that count them are published
+(`evm/builder/tools/`), and so is every key a bid was signed with (under "Check it yourself").
+
+Weak points are covered briefly here. They are covered at length in the part of
+[THREAT_MODEL.md](THREAT_MODEL.md) headed "The EVM service", which is kept as a dated record. Where the
+two differ, the threat model is right. The rest of that file is about the same OS on other machines.
 
 ## The claim
 
-A builder in a TEE asks whoever sends it transactions to trust what is inside the TEE. Where a builder
-has said what that is, it is a Linux image: a kernel, an init system, a C library, a TLS
-library, an execution client, the builder, and whatever configures them at boot. BuilderNet's nodes, for
-one, were described in [its release notes of April 2025][bn] as full Linux TDX images holding rbuilder,
-Reth, a proxy for order flow and one for attestation. That is what it described then, not what it
-runs now: [its documentation][bn-now], read on 2026-11-28, says that BuilderNet "is currently
-transitioning to a new security model" and that during this period its nodes "are not running in
-TEEs", while its backrunning and routing services still do (the change to the documentation is of
-2026-09-29; it gives no reason and no date for a return). So the comparison in this report is with
-a design that was published, not with one that is running. The kernel of such an image, and anything
-that runs with its rights, can read the transactions.
+A builder that runs in a TEE asks the people who send it transactions to trust whatever is inside the
+TEE. Where builders have said what that is, it is a Linux image: a kernel, an init system, a C library,
+a TLS library, an execution client, the builder, and whatever configures them at boot. BuilderNet's
+nodes, for example, were described in [its release notes of April 2025][bn] as full Linux TDX images
+holding rbuilder, Reth, a proxy for order flow and one for attestation.
 
-This is a builder whose guest is one EFI program of 4.2 MB. Above the firmware there is nothing else:
-no kernel, no C library, no OpenSSL, no shell, no file system, and one listening TCP port. The network
-card's driver, Ethernet, IP, TCP, DNS, TLS 1.3, X.509, HTTP, the EVM, the Merkle-Patricia trie, BLS
-signing, SSZ and the builder itself are Lean in that one program. Lean is a language in which a
-program cannot reach memory it was not given: there is no arithmetic on addresses, and an index is
-checked when it is used or was shown in range to the compiler; that holds as far as the compiler
-and the C under the program are right. It is all "Lean" means here: it does not mean proved, and
-nothing proved covers the builder. The 0.8% of the image that is C parses no
-frame, no request and no certificate. (Compiled Lean also carries small functions of Lean's own C
-header inside it, which count references and reach into objects. They are counted here as Lean, and by
-instructions they are most of the compiled code: the figure is under what is inside, below.)
+That is what BuilderNet described then, not what it runs now. [Its documentation][bn-now], read on
+2026-11-28, says that BuilderNet "is currently transitioning to a new security model" and that during
+this period its nodes "are not running in TEEs", while its backrunning and routing services still do.
+(The documentation changed on 2026-09-29. It gives no reason and no date for a return.) So this report
+compares against a design that was published, not one that is running. In such an image the kernel, and
+anything that runs with the kernel's privileges, can read the transactions.
 
-What is claimed is narrow. It is about what is inside the trust domain, and so can read a transaction
-there: one program of this size and kind, and not a Linux image. It is not a claim that someone who
-sends this builder a sealed transaction has less to trust in all. The machine that feeds the guest is
-outside it and measured by nobody, and it chooses every other transaction of every block: it can put
-its own before and after a sealed one as often as it likes, and what it can learn about a sealed
-transaction that way nobody has tested. Until someone other than the feeder has, read "less inside"
-here, and not "less to trust".
+Our builder's guest is one EFI program of 4.2 MB. There is nothing else above the firmware: no kernel,
+no C library, no OpenSSL, no shell, no file system, and one listening TCP port. The network card
+driver, Ethernet, IP, TCP, DNS, TLS 1.3, X.509, HTTP, the EVM, the Merkle-Patricia trie, BLS signing,
+SSZ and the builder itself are all Lean, in that one program.
 
-It runs today in a TDX trust domain on Google Cloud, builds a block about three times a second from the public
-pool while it has a block to build on (about twenty blocks a slot), signs its bids with a key drawn inside the trust domain, and posts them itself to Flashbots,
-Ultrasound, Aestus and Titan. Anyone can follow one of those bids from a relay's public list (three of the four gave one when
-asked) back to the source it was built from; how is below, with where that is thinner than it looks. (It did not bid from 06:40 to 15:03 UTC on 2026-11-26:
-the feeder had stopped itself, for refusals that are said in the record at the end.)
+Lean is a memory-safe language. There is no pointer arithmetic, and an array index is either checked
+when it is used or proved in range at compile time. That holds as long as the compiler and the C under
+the program are correct. It is all "Lean" means here. It does not mean proved, and no proof covers the
+builder. The 0.8% of the image that is C parses no frame, no request and no certificate. (Compiled Lean
+also has small functions from Lean's own C header inlined into it, which count references and reach
+into objects. We count them as Lean, although by instruction count they are most of the compiled code.
+The figure is under "What is inside".)
 
-Four things it is not. It is not a competitive builder: it sees only the public pool, and its blocks
-were worth a fifth to two fifths of the winning ones at the median, and as little as a twentieth
-summed (eleven measurements, below). A proposer has taken one of its blocks with nothing paid for it,
-in some 29,650 slots bid in, and that block was not the best bid for its slot (under what it does). It guards nothing private yet: the instance that is running holds a key for
-signing bids, which guards no money, and though anybody can send it a sealed transaction since
-2026-11-25 (through a door described below), nobody outside has. And it is not the same shape as a builder with its node inside: here the node is outside
-the trust domain and hands the guest transactions with proofs of the state they touch. That is what lets
-the inside be small. It also means the machine that feeds it, which nobody measures, sees the public
-flow and chooses what the builder sees of it. Private flow has to be sealed to the guest, which is
-shown here for single transactions that this project sent to itself. Sealing hides a transaction's
-bytes from that machine and not what it does, which is the limit of the claim said above. The relays are sent every block whole, as any builder's relays are. So the 4.2 MB is the size of a
-builder that does not yet do a winning builder's work. And it is not old or reviewed: the repository's
-first commit is of 2026-11-16, the network stack, TLS and signing in it were written in the days since,
-and nobody outside the project has read any of it.
+The claim is narrow. It is about what is inside the TDX VM and can therefore read a transaction there:
+one program of this size, not a Linux image. We do not claim that someone who sends this builder a
+sealed transaction has less to trust overall. The machine that feeds the guest is outside the TEE and
+nobody measures it. It chooses every other transaction in every block, so it can put its own
+transactions before and after a sealed one as often as it likes. Nobody has tested what it can learn
+about a sealed transaction that way. Until someone other than the feeder has, read this as "less
+inside", not "less to trust".
 
-Words used below. The *guest* is the program in the trust domain. The *host* is the machine it runs on
-and whoever runs that: on Google Cloud, Google. The *feeder* is another machine, ours, with an ordinary
-node; it sends the guest transactions and proofs over the internet. The *feed* is the feeder's program
-as it runs all day against the guest on Google Cloud. A *round* is one request of the
-feeder's and the block the guest builds and sends for it; a slot has several. A *head* is the chain's
-newest block, and its first round is the first for the slot after it. A *witness* is the proofs a
-request carries. A transaction is *sealed*
-when it is encrypted to a key the guest drew (HPKE as RFC 9180 has it, to an X25519 key), so that the feeder carries it without reading it. The
-*door* is a program of ours on a second ordinary machine, through which anybody can ask the guest for
-its keys with a quote and hand it a sealed transaction, and nothing else. The
-*test relay* is a small program of ours that takes whatever it is sent, as a relay would, and writes it
-down.
+The builder runs today in a TDX VM on Google Cloud. While it has a block to build on, it builds a block
+about three times a second from the public mempool (about twenty blocks a slot). It signs its bids with
+a key generated inside the VM and posts them itself to Flashbots, Ultrasound, Aestus and Titan. Anyone
+can follow one of those bids from a relay's public list back to the source it was built from. (Three of
+the four relays returned such a list when we asked.) How to do that is below, along with where the
+chain is weaker than it looks. (The builder did not bid from 06:40 to 15:03 UTC on 2026-11-26. The
+feeder had stopped itself because of refusals that are described in the record at the end.)
+
+Four things it is not:
+
+- **It is not a competitive builder.** It sees only the public mempool. At the median its blocks were
+  worth a fifth to two fifths of the winning ones, and as little as a twentieth when summed (eleven
+  measurements, below). A proposer has taken one of its blocks with nothing paid for it, out of some
+  29,650 slots it bid in, and that block was not the best bid for its slot (under "What it does").
+- **It protects nothing private yet.** The running instance holds a key for signing bids, which
+  protects no money. Anybody has been able to send it a sealed transaction since 2026-11-25, through a
+  door described below, but nobody outside the project has.
+- **It is not the same design as a builder with its node inside.** Here the node is outside the TDX VM
+  and gives the guest transactions with proofs of the state they touch. That is what lets the inside be
+  small. It also means that the machine that feeds it, which nobody measures, sees the public flow and
+  chooses what the builder sees of it. Private flow has to be sealed to the guest. That is shown here
+  only for single transactions that this project sent to itself. Sealing hides a transaction's bytes
+  from the feeder but not what the transaction does, which is the limit on the claim stated above. The
+  relays are sent every block whole, as any builder's relays are. So 4.2 MB is the size of a builder
+  that does not yet do a winning builder's work.
+- **It is neither old nor reviewed.** The repository's first commit is from 2026-11-16. The network
+  stack, TLS and signing in it were written in the days since, and nobody outside the project has read
+  any of it.
+
+Terms used below:
+
+- The *guest* is the program in the TDX VM.
+- The *host* is the machine the guest runs on and whoever operates it. On Google Cloud that is Google.
+- The *feeder* is another machine, ours, running an ordinary node. It sends the guest transactions and
+  proofs over the internet.
+- The *feed* is the feeder's program as it runs all day against the guest on Google Cloud.
+- A *round* is one request from the feeder and the block the guest builds and sends for it. A slot has
+  several rounds.
+- A *head* is the chain's newest block. Its first round is the first round for the slot after it.
+- A *witness* is the set of proofs a request carries.
+- A transaction is *sealed* when it is encrypted to a key the guest generated (HPKE as in RFC 9180, to
+  an X25519 key), so that the feeder carries it without being able to read it.
+- The *door* is a program of ours on a second ordinary machine. Through it anybody can ask the guest
+  for its keys with a quote, or hand it a sealed transaction, and nothing else.
+- The *test relay* is a small program of ours that accepts whatever it is sent, as a relay would, and
+  records it.
 
 ## What is inside
 
-The image as it runs on Google Cloud, counted from the linker's map and the file
+This is the image as it runs on Google Cloud, counted from the linker's map and the file
 (`scripts/image-inventory`):
 
-| Part | Bytes | Share | Whose |
+| Part | Bytes | Share | Who wrote it |
 |---|---:|---:|---|
-| The builder: engine, trie, TLS, bids, relays | 1,541,929 | 37.8% | this project's Lean |
-| Lean's own library | 1,322,746 | 32.4% | Lean's |
-| What is left of Jaune, an executable specification of the EVM in Lean | 757,633 | 18.6% | a third party's ([skbaek/jaune][jaune]), in a fork with changes made here |
-| The OS: card drivers, Ethernet to TCP, DNS | 365,488 | 9.0% | this project's Lean |
-| Start-up and constants of compiled modules, relocations, and 1,093 bytes of two libraries (batteries, mathlib) | 62,329 | 1.5% | the compiler's, the linker's, those libraries' |
-| C | 31,616 | 0.8% | 2,875 lines printed at build time from programs kept as data in Lean (`Mini/`), 1,483 by hand |
-| Counted | 4,081,741 | | shares are of this; the file is 4,160,512 bytes, the rest its headers, the linker's own tables and padding |
+| The builder: engine, trie, TLS, bids, relays | 1,541,929 | 37.8% | this project, in Lean |
+| Lean's standard library | 1,322,746 | 32.4% | the Lean project |
+| What remains of Jaune, an executable specification of the EVM in Lean | 757,633 | 18.6% | a third party ([skbaek/jaune][jaune]), in a fork with changes made here |
+| The OS: network card drivers, Ethernet up to TCP, DNS | 365,488 | 9.0% | this project, in Lean |
+| Start-up code and constants of compiled modules, relocations, and 1,093 bytes of two libraries (batteries, mathlib) | 62,329 | 1.5% | the compiler, the linker, those libraries |
+| C | 31,616 | 0.8% | 2,875 lines generated at build time from programs kept as data in Lean (`Mini/`), 1,483 written by hand |
+| Counted | 4,081,741 | | shares are of this; the file is 4,160,512 bytes, and the rest is headers, the linker's own tables and padding |
 
-About 15,000 lines of Lean written here are in it (67 modules, 15,761 lines with their comments): the
-OS's network and drivers, the builder, the execution engine, TLS and its cryptography. The C is the
-allocator and reference counting that compiled Lean stands on, the entry from firmware, the primitives
-the drivers call to reach a device's registers and memory, the TDX calls for a report and a quote, and
-the hole under the stack (below). It moves bytes and addresses that come from firmware and from devices;
-it interprets none that come over the network. Lean's own runtime, which is C++ with a library for
-big numbers, is not in the image: what compiled Lean stands on here was written for it, big-number
-arithmetic and the rules of UTF-8 in Lean (`Runtime/`), the allocator, reference counting, arrays
-and strings as programs in a small language that are printed as C (`Mini/`), and the rest by hand.
-"Lean's own library" in the table is Lean's standard library, which comes compiled.
+About 15,000 lines of the Lean in it were written here (67 modules, 15,761 lines with their comments):
+the OS's network stack and drivers, the builder, the execution engine, TLS and its cryptography.
 
-What that count leaves out or flatters:
+The C is the allocator and reference counting that compiled Lean relies on, the entry from firmware,
+the primitives the drivers call to reach a device's registers and memory, the TDX calls for a report
+and a quote, and the guard under the stack (below). It moves bytes and addresses that come from
+firmware and from devices. It interprets none that come over the network.
 
-- **Firmware is not in it**, and stays underneath the whole time. The firmware built from source where
-  this was developed is a file of 4 MB, as large as the image, of compressed C; Google's cannot be
-  looked into. See the next section.
-- **No Linux image was measured for comparison**; one published size was looked up. The image of
+Lean's own runtime, which is C++ with a big-number library, is not in the image. We wrote a replacement
+for what compiled Lean relies on. Big-number arithmetic and UTF-8 handling are in Lean (`Runtime/`).
+The allocator, reference counting, arrays and strings are programs in a small language that are printed
+as C (`Mini/`). The rest is written by hand. "Lean's standard library" in the table is the library that
+ships with Lean, which comes compiled.
+
+What that count leaves out, or makes look better than it is:
+
+- **Firmware is not in it**, and firmware stays underneath the whole time. The firmware we build from
+  source on our own machine is a 4 MB file of compressed C, as large as the image. Google's can't be
+  inspected. See the next section.
+- **We did not measure a Linux image for comparison.** We looked up one published size. The image of
   [BuilderNet v1.6][bn16] (December 2025, the last release with public notes) for TDX on Azure is a
-  disk image of 326,107,648 bytes, which its notes say holds rbuilder, Reth, Lighthouse, FlowProxy,
-  HAProxy, a proxy for attestation, an operator API and acme.sh on a Yocto Linux. That is 78 times
-  the 4.2 MB here, and the two are not the same kind of thing: the file was not downloaded or looked
-  into, a disk image has room in it that is not code, and theirs holds two clients that follow the
-  chain inside the trust domain, where this builder is shown proofs against a header it is given
-  (see what the feeder can still do, below). And a Linux guest all but leaves the firmware behind once
-  its kernel has started, where this program never does (next section). "Far less" is a claim about
-  how much has to be right for a transaction to stay unread, a kernel and all that runs with its
-  rights against one program, and a ratio of two files' sizes does not measure that.
-- **Jaune is someone else's code, a fifth of the image, and still does part of the work.** The
-  interpreter that runs transactions was written here and is held to Jaune by tests; Jaune's own
-  interpreter went out of the image on 2026-11-25 (the image was 4.9 MB with it, and a request could
-  ask for a block built by it), and a request for it is now refused. Decoding blocks, headers and
-  transactions, recovering senders, checking the header, the precompiled contracts with their curves and
-  hashes, and the trie of withdrawals are still Jaune's. (The receipts' trie was Jaune's until the
-  image of 23:53 UTC on 2026-11-26, and the transactions' is still, for a request that does not say
-  its block may go on from the one before; the feed's say so in every round but the first after
-  the guest has let go of what it kept.) The fork used
-  differs from upstream: in three places by code that nothing proves equal to the specification, and in
-  one where the compiled code differs from the definition on purpose. Nobody here has reviewed Jaune
-  itself.
+  disk image of 326,107,648 bytes. Its notes say it holds rbuilder, Reth, Lighthouse, FlowProxy,
+  HAProxy, a proxy for attestation, an operator API and acme.sh on a Yocto Linux. That is 78 times the
+  4.2 MB here, but the two are not the same kind of thing. We did not download the file or look inside
+  it. A disk image has room in it that is not code. Theirs holds two clients that follow the chain
+  inside the TEE, where this builder is shown proofs against a header it is given (see what the feeder
+  can still do, below). And a Linux guest all but leaves the firmware behind once its kernel has
+  started, where this program never does (next section). "Far less" is a claim about how much has to be
+  correct for a transaction to stay unread: a kernel and everything that runs with its privileges,
+  against one program. A ratio of two file sizes does not measure that.
+- **Jaune is someone else's code, a fifth of the image, and still does part of the work.** We wrote the
+  interpreter that runs transactions, and tests hold it to Jaune. Jaune's own interpreter was removed
+  from the image on 2026-11-25. (The image was 4.9 MB with it, and a request could ask for a block
+  built by it. Such a request is now refused.) Jaune still does these: decoding blocks, headers and
+  transactions, recovering senders, checking the header, the precompiled contracts with their curves
+  and hashes, and the withdrawals trie. (The receipts trie was Jaune's until the image of 23:53 UTC on
+  2026-11-26. The transactions trie still is, for a request that does not say its block may continue
+  from the one before. The feed's requests say so in every round but the first after the guest has
+  dropped what it kept.) The fork we use differs from upstream. In three places it has code that
+  nothing proves equal to the specification, and in one the compiled code differs from the definition
+  on purpose. Nobody here has reviewed Jaune itself.
 - **The compilers are trusted**: Lean's, and the C compiler and linker behind it.
-- **What is C is told by the file it was compiled from.** Compiled Lean is C that Lean's compiler wrote,
-  built against Lean's own header, and the small functions of that header that end up inside it
-  (counting references, reading a field) are counted as Lean. **They are most of it.** Of the 2,668,924
-  bytes of code compiled here from Lean (this project's and Jaune's, 95 modules), 1,899,398, or 71%, are
-  instructions whose source line is in that header; 307,153 (12%) have a line of the C the compiler
-  wrote for the module, and 462,373 (17%) have no line. Half of the header's share is counting
-  references. (`evm/scripts/header-share`, which compiles the same C again with line numbers in it: 8 of
-  3,537 functions came out another size that way, 14 bytes between them. It counts code by the file it
-  was compiled from, where the table above counts code and data by name and sets the modules' start-up
-  code apart, so its total is not the sum of three rows there. Lean's own library comes compiled and
-  was not looked into.) So the rows above for this project's Lean and for Jaune say whose
-  program the bytes carry out, not who wrote the instructions: seven in ten of those are from 3,590
-  lines of C by Lean's authors, trusted here as the compiler is and reviewed by nobody here.
-- **Under the Lean, one thing is not sound, and one was until the image of 15:19 UTC on
-  2026-11-26.** Seven of mathlib's
-  start-up routines, which Jaune's modules draw in for the sake of proofs, are replaced by ones that
-  do nothing: code that read a constant one of them would have built would read memory nothing has
-  written, and that the test suites pass is all that stands behind it. The program runs on a stack
-  of 64 MiB, and until that image nothing lay below it: recursion past the end wrote
-  into the image. Now the lowest 1 MiB is taken out of the page tables before anything runs on it,
-  and a stack that runs out stops the machine with a line saying so. That is 199 lines of C written
-  by hand, which copy firmware's tables and change them; a program that recurses without end was
-  stopped by it emulated, in a trust domain where this is developed, and on Google Cloud. How deep
-  a hostile request can drive the recursion has still not been worked out: what it can do now is
-  stop the builder, and it starts again only when someone starts it, with new keys.
-- **Nothing keeps the image's code from being written or its data from being run.** But for that
-  megabyte under the stack, every page is as the firmware mapped it, and nothing here sets code
-  apart from data. So a fault in the runtime's C, in the compiler, or in the firmware's own code is not
-  contained by the processor's page rights as it would be under an ordinary kernel. Lean's own
-  checks are what stand in the way, for the Lean.
-- **Nothing proved covers the builder.** Parts of the runtime have proofs: about its big-number
-  arithmetic, its reading of UTF-8 and its allocator (`Proofs.lean` gathers them). The network stack and the
-  builder are tested: the cryptography against OpenSSL's, the engine against Ethereum's own suites
-  (4,723 files) and against Jaune, the blocks against reth's validator. That is evidence, not proof.
-  The repository's CI builds the image, tests the tools around it and, since 2026-11-26, builds the
-  builder's Lean and runs its own tests (the engine's parts against Jaune's, blocks checked and built
-  on the fixtures, the pairings, TLS). Ethereum's suites, the image in a trust domain and the runs of
-  slots are run by hand where this is developed. The suites were not run again for every image; they
-  were for the one that runs now, on the source it was built from (2026-11-27: all 4,723 files pass).
-  The TLS and the cryptography under it were written here and have been read by nobody who writes such
-  code for a living.
+- **"C" here means compiled from a C source file.** Compiled Lean is C that the Lean compiler
+  generated, built against Lean's own header. The small functions from that header that end up inlined
+  in it (counting references, reading a field) are counted as Lean. **They are most of it.** Of the
+  2,668,924 bytes of code compiled here from Lean (this project's and Jaune's, 95 modules), 1,899,398,
+  or 71%, are instructions whose source line is in that header. Another 307,153 (12%) have a line in
+  the C the compiler generated for the module, and 462,373 (17%) have no line. Half of the header's
+  share is reference counting. So the rows above for this project's Lean and for Jaune say whose
+  program the bytes implement, not who wrote the instructions. Seven in ten of the instructions come
+  from 3,590 lines of C by Lean's authors, which we trust the way we trust the compiler and which
+  nobody here has reviewed.
+
+  The count is made by `evm/scripts/header-share`, which compiles the same C again with line numbers
+  in it. That changed the size of 8 of 3,537 functions, by 14 bytes between them. It counts code by
+  the file it was compiled from, where the table above counts code and data by name and sets the
+  modules' start-up code apart, so its total is not the sum of three rows there. Lean's standard
+  library comes compiled and was not looked into.
+- **Under the Lean, one thing is unsound, and a second was until the image of 15:19 UTC on
+  2026-11-26.**
+  - Seven of mathlib's start-up routines, which Jaune's modules pull in for the sake of proofs, are
+    replaced with ones that do nothing. Code that read a constant one of them would have built would
+    read memory nothing has written. That the test suites pass is the only evidence that no such code
+    runs.
+  - The program runs on a 64 MiB stack. Until that image nothing lay below it, and recursion past the
+    end wrote into the image. Now the lowest 1 MiB is removed from the page tables before anything runs
+    on the stack, and a stack overflow stops the machine with a line saying so. That is 199 lines of
+    hand-written C, which copy the firmware's page tables and change them. It stopped a program that
+    recurses without end under emulation, in a TDX VM on our own machine, and on Google Cloud. We have
+    still not worked out how deep a hostile request can drive the recursion. What such a request can
+    do now is stop the builder, which starts again only when someone starts it, with new keys.
+- **Nothing stops the image's code from being written to or its data from being executed.** Apart from
+  that megabyte under the stack, every page is as the firmware mapped it, and nothing here separates
+  code from data. So a fault in the runtime's C, in the compiler, or in the firmware's own code is not
+  contained by page permissions as it would be under an ordinary kernel. For the Lean code, Lean's own
+  checks are the only protection.
+- **No proof covers the builder.** Parts of the runtime have proofs: its big-number arithmetic, its
+  UTF-8 decoding and its allocator (`Proofs.lean` gathers them). The network stack and the builder are
+  tested, not proved. The cryptography is tested against OpenSSL's, the engine against Ethereum's own
+  test suites (4,723 files) and against Jaune, and the blocks against reth's validator. That is
+  evidence, not proof.
+
+  The repository's CI builds the image and tests the tools around it. Since 2026-11-26 it also builds
+  the builder's Lean and runs its own tests (the engine's parts against Jaune's, blocks checked and
+  built on the fixtures, the pairings, TLS). Ethereum's suites, the image in a TDX VM and the runs of
+  slots are run by hand on our own machine. The suites were not run again for every image. They were
+  run for the image that is running now, on the source it was built from (2026-11-27: all 4,723 files
+  pass). The TLS and the cryptography under it were written here and have not been read by anyone who
+  writes such code professionally.
 
 ## What a relying party trusts
 
 On Google Cloud:
 
-1. **Intel**: the processor, the TDX module, the quoting enclave. The processor's `RDRAND` is the
-   only source of randomness the keys are drawn from.
-2. **Google's firmware.** It starts the guest and is never left: it owns the page tables and
-   exceptions for as long as the program runs, shares its address space, and could read its keys. It
-   is measured (MRTD), and Google signs a statement for that measurement, which is checked. What it
-   does is Google's word; nobody else builds it. On a machine of one's own the firmware can be built
-   from source, as it is where this was developed, and making it small would be the next reduction.
-   What the program still asks of it once the card is up is three things: to print a line on the
-   console, one for each request served (its status, how long it took and in what parts, how much
-   went to how many relays and what each answered; for a block that sealed transactions were tried
-   in, not its size, the parts of its time, or whether they went in); a counted delay of a millisecond when nothing has come from
-   the network for a while; and, once a second, to read two registers of the card, which say whether
-   the card has started over. Packets, the time and the request for a quote do not go through it,
-   and its timer is stopped when the program starts, so that its code runs when called or when the
-   processor raises an exception, and not otherwise (`THREAT_MODEL.md` has each of these). That is
-   on Google's card; on the virtio card of a machine of one's own, each time the card is told there
-   is work for it goes through the firmware as well. None of it makes the firmware less trusted:
-   it is in the same address space the whole time.
-3. **The image**, measured into RTMR1 together with the partition table of the disk it starts from.
-   Anyone can work that value out from the image's file.
-4. **Four certificate roots** the image holds for the relays' names, and every authority under them.
-5. **What built the image**: Lean's compiler, the C compiler and linker that come with it, and the
-   ready-made modules of mathlib it is linked against. That the image came out the same file on the two machines it
-   has been built on says the build can be repeated, and nothing about those.
+1. **Intel**: the processor, the TDX module and the quoting enclave. The processor's `RDRAND` is the
+   only source of randomness the keys are generated from.
+2. **Google's firmware.** It starts the guest and never goes away. It owns the page tables and the
+   exception handlers for as long as the program runs, shares its address space, and could read its
+   keys. It is measured (MRTD), Google signs a statement for that measurement, and we check the
+   signature. For what the firmware actually does we have only Google's word, because nobody else
+   builds it. On your own machine the firmware can be built from source, as we do on ours, and making
+   it small would be the next reduction.
 
-Not trusted, and what it can still do: the host (but for its firmware, above), the cloud's network, and
-the feeder. The feeder runs an ordinary node and hands the guest pending transactions, the parent
-block's header and proofs of the state they touch; the guest checks every proof against the state root
-in that header. The header itself is the feeder's word: the guest does not know what the chain's head
-is.
+   Once the network card is up, the program still asks the firmware for three things:
+   - To print a line on the console for each request served. The line has the request's status, how
+     long it took and in what parts, how much went to how many relays and what each answered. For a
+     block that sealed transactions were tried in, it leaves out the block's size, the parts of its
+     time, and whether the transactions went in.
+   - A counted delay of a millisecond when nothing has come from the network for a while.
+   - Once a second, a read of two of the card's registers, which say whether the card has reset.
 
-- The feeder can starve the builder, choose what it sees of the public pool, and add transactions of
+   Packets, the time and the request for a quote do not go through the firmware. Its timer is stopped
+   when the program starts, so its code runs only when called or when the processor raises an
+   exception (`THREAT_MODEL.md` covers each of these). That is on Google's card. On the virtio card of
+   your own machine, each notification to the card that there is work for it goes through the firmware
+   as well. None of this makes the firmware less trusted: it is in the same address space the whole
+   time.
+3. **The image**, which is measured into RTMR1 together with the partition table of the disk it starts
+   from. Anyone can compute that value from the image file.
+4. **Four certificate roots** built into the image for the relays' host names, and every authority
+   under them.
+5. **The toolchain**: the Lean compiler, the C compiler and linker that ship with it, and the prebuilt
+   mathlib modules the image is linked against. The image came out as the same file on the two machines
+   it has been built on. That shows the build is repeatable and says nothing about the toolchain.
+
+Not trusted are the host (apart from its firmware, above), the cloud's network, and the feeder. Here is
+what they can still do.
+
+The feeder runs an ordinary node and gives the guest pending transactions, the parent block's header
+and proofs of the state they touch. The guest checks every proof against the state root in that header.
+It takes the header itself on the feeder's word: the guest does not know what the head of the chain is.
+
+- The feeder can starve the builder, choose what it sees of the public mempool, and add transactions of
   its own.
-- It names the slot, the proposer, the fee recipient, the time, the randomness and the withdrawals,
-  and the guest signs a bid for whatever it then builds, as often as it is asked. A block built on
-  inputs that are not the chain's is for a relay to refuse.
-- No request has the guest sign anything but a bid for a block it has just built, and none returns the
-  key. That is as good as the code that reads the feeder's bytes: a fault there that let memory be read
-  would give the key up, and what is known to be unsound is said above and under side channels.
-- It does not see a transaction sealed to the guest, and can still learn much about one.
-  - Unless the sender brings the proofs, the feeder is asked for them and so learns which accounts and
-    storage the transaction touches.
-  - The relays publish each bid's gas, value and count of transactions, so the feeder can tell whether
-    a sealed transaction went in and what it paid.
+- It names the slot, the proposer, the fee recipient, the time, the randomness and the withdrawals. The
+  guest signs a bid for whatever it then builds, as often as it is asked. A block built on inputs that
+  are not the chain's is for a relay to refuse.
+- No request makes the guest sign anything but a bid for a block it has just built, and none returns
+  the key. That is only as good as the code that parses the feeder's bytes. A fault there that let
+  memory be read would give up the key. What is known to be unsound is listed above and under side
+  channels.
+- It can't read a transaction sealed to the guest, but it can still learn a lot about one.
+  - Unless the sender supplies the proofs, the guest asks the feeder for them, so the feeder learns
+    which accounts and storage slots the transaction touches.
+  - The relays publish each bid's gas, value and transaction count, so the feeder can tell whether a
+    sealed transaction went in and what it paid.
   - A feeder that works at it can find out what the transaction does without reading it. It chooses
-    the other transactions of the block and may write them. One of its own put before the sealed one
-    sets the state the sealed one runs in; one put after reads what the sealed one changed; the
-    relay's figures say how each fared. A few such blocks over a few slots can show which contract
-    it touched and which way and how far it moved a price, which is most of what a trade is hidden
-    for. No rule about order mends this (THREAT_MODEL.md has the ones thought through). None of this
-    asking has been tried here.
-  - What sealing still keeps from such a feeder: the bytes and the signature, until the block is in
-    the chain, and the sender unless the feeder is asked for the proofs, since the sender's account
-    is then one of those it is asked to prove; and the transaction cannot be changed, or built in
-    after the last slot its sender named.
-  - What the guest answers the feeder for a block it tried a sealed transaction in: no header, no
-    hash, no value, no count, and not whether the transaction went in; what each relay said; and,
-    for a transaction sealed without proofs, which accounts and storage slots it read that the
-    request did not prove. The feeder also sees how long the round took.
-  - A transaction sealed without proofs is run on whatever state the feeder proves, against a
-    header that is the feeder's word. So a feeder can have it run on a state it made up, send the
-    block nowhere, and see what the transaction reads there. One sealed with its own proofs is run
-    only on a block the guest has itself checked to follow from its parent by the EVM's rules, and
-    is not answered for in that way. The guest on Google Cloud is not shown the chain's blocks by
-    the feed that runs today, so there such a transaction is kept and never built in: that path
-    has run only on one machine here (the third block under what it does).
-- The relays are not in that list of the trusted, and read everything all the same: the guest posts
-  each whole block to them, a sealed transaction in it with the rest, before any proposer has signed
-  for it. That is so of every builder that bids through relays, and it is not mended here.
-- The feeder also tells the guest the date, and the relays' certificates are judged at that date: a
-  feeder with an expired certificate of a relay's and its key could have it accepted.
+    the other transactions in the block and may write them itself. A transaction of its own placed
+    before the sealed one sets the state the sealed one runs in. One placed after reads what the sealed
+    one changed. The relay's figures say how each fared. A few such blocks over a few slots can show
+    which contract the transaction touched and which way and how far it moved a price, which is most
+    of what a trade is hidden for. No ordering rule fixes this (THREAT_MODEL.md has the ones we thought
+    through). None of this probing has been tried here.
+  - What sealing still keeps from such a feeder: the bytes and the signature, until the block is on
+    chain. It also keeps the sender, unless the feeder is asked for the proofs, because the sender's
+    account is then one of those it is asked to prove. And the transaction can't be changed, or built
+    in after the last slot its sender named.
+  - For a block it tried a sealed transaction in, the guest tells the feeder no header, no hash, no
+    value, no count, and not whether the transaction went in. It does tell the feeder what each relay
+    said and, for a transaction sealed without proofs, which accounts and storage slots it read that
+    the request did not prove. The feeder also sees how long the round took.
+  - A transaction sealed without proofs is run on whatever state the feeder proves, against a header
+    that is the feeder's word. So a feeder can have it run on a state it made up, send the block
+    nowhere, and see what the transaction reads there. A transaction sealed with its own proofs is run
+    only on a block that the guest has itself checked to follow from its parent by the EVM's rules,
+    and the guest does not report on it in that way. The feed that runs today does not show the guest
+    on Google Cloud the chain's blocks, so there such a transaction is held and never built in. That
+    path has run only on our own machine (the third block under "What it does").
+- The relays are not in the trusted list, yet they read everything. The guest posts each whole block to
+  them, including any sealed transaction in it, before a proposer has signed for it. That is true of
+  every builder that bids through relays, and nothing here fixes it.
+- The feeder also tells the guest the date, and the relays' certificates are judged at that date. A
+  feeder that had a relay's expired certificate and its key could get it accepted.
 
-**Set beside a builder with its node inside**, for somebody deciding where to send a transaction:
+**Compared with a builder that has its node inside**, for somebody deciding where to send a
+transaction:
 
 - The same in kind. Both ask the sender to trust a measured image, the firmware under it and Intel.
-  Both are reached over a network their host controls, and either can be starved by it.
-- Less to trust here. What can read the transaction inside the trust domain is the firmware and one
-  program whose parts are listed above, that
-  builds to the same file in minutes and can be checked against the running guest's quote. (It has been
-  built on two machines, this project's and one of GitHub's; nobody outside has done it.) It has
-  one port, no shell and no operator's interface, and takes nothing from outside when it starts but
-  which of two network cards it finds: to change what it does is to run another image, with another
-  measurement.
-- More to trust here. A builder with its node inside puts a block together from a pool that many
-  feed, in an order of its own; its host can add transactions to that pool and cannot place them.
-  Here one machine outside chooses every other transaction of the block and may write them, which is
-  what makes the asking described above cheap. And that builder follows the chain itself, where this
+  Both are reached over a network their host controls, and the host can starve either.
+- Less to trust here. What can read the transaction inside the TDX VM is the firmware and one program
+  whose parts are listed above. It builds to the same file in minutes and can be checked against the
+  running guest's quote. (It has been built on two machines, ours and one of GitHub's. Nobody outside
+  the project has done it.) It has one port, no shell and no operator interface. At start-up it takes
+  nothing from outside except which of two network cards it finds. To change what it does you have to
+  run another image, with another measurement.
+- More to trust here. A builder with its node inside puts a block together from a mempool that many
+  feed, in an order of its own. Its host can add transactions to that mempool but can't place them.
+  Here one machine outside chooses every other transaction in the block and may write them, which is
+  what makes the probing described above cheap. And that builder follows the chain itself, where this
   one is told what the head is.
-- So nothing here is new in kind. The claim is one of amount: how much has to be right for a
+- So nothing here is new in kind. The claim is one of amount: how much has to be correct for a
   transaction to stay unread, against a price paid in what the machine outside can find out by
-  asking. Which of the two weighs more for a given sender is not for this report to say, and the
+  probing. Which of the two matters more for a given sender is not for this report to say, and the
   second has not been measured.
 
 ## What it does

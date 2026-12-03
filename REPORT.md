@@ -619,40 +619,46 @@ one node's mempool for a builder of this kind to take, sooner or later.
 
 ## Check it yourself
 
-A relay lists every bid it is sent with the key that signed it. The guest says, in a TDX quote, that
-the key is its own. So a bid can be followed back to source with nothing from us but this repository:
+A relay lists every bid it receives along with the key that signed it. The guest states in a TDX quote
+that the key is its own. So you can follow a bid back to source code using nothing from us but this
+repository:
 
-1. **The bid.** Ask a relay for the bids under the builder's key;
+1. **The bid.** Ask a relay for the bids under the builder's key.
    [`docs/live/builder.txt`](docs/live/builder.txt) has the key and a link. Flashbots, Ultrasound and
-   Aestus list them; Titan gave no answer when asked.
-2. **The key is the guest's.** `docs/live/builder.quote` is the guest's answer to "what is your key",
-   quoted by the machine it runs on. <https://posix4e.github.io/cluck/live.html> checks it in a browser,
-   as far as a page can: it takes the image's measurement from a file of ours.
-3. **The guest is this program, on Google's firmware.** Build the image from the commit
-   `docs/live/builder.txt` names, in a checkout of its own: the record is written after the commit it
-   names, so the files under `docs/live` at that commit are of the guest before, and the newest
-   checkout is the one to take the record, the quote and the script from (the commands are under
-   "Reproduce it"). `scripts/gce-check` asks five things: that the quote's signatures lead to
-   Intel's root; that Intel, asked today, calls the platform's microcode, TDX module and quoting
-   enclave up to date and has withdrawn none of the certificates; that RTMR1 in the quote is what
-   Google's firmware measures for that image file; that Google signed for the firmware in MRTD; and
-   that the quote is of that key.
+   Aestus list them. Titan gave no answer when we asked.
+2. **The key belongs to the guest.** `docs/live/builder.quote` is the guest's answer to "what is your
+   key", quoted by the machine it runs on. <https://posix4e.github.io/cluck/live.html> checks it in a
+   browser. A page can only go so far: it takes the image's measurement from a file we publish.
+3. **The guest is this program, on Google's firmware.** Build the image from the commit named in
+   `docs/live/builder.txt`, in a checkout of its own. The record is written after the commit it names,
+   so the files under `docs/live` at that commit describe the previous guest. Take the record, the
+   quote and the script from the newest checkout. (The commands are under "Reproduce it".)
+   `scripts/gce-check` checks five things:
+   - that the quote's signatures lead to Intel's root;
+   - that Intel, asked today, says the platform's microcode, TDX module and quoting enclave are up to
+     date and has revoked none of the certificates;
+   - that RTMR1 in the quote is what Google's firmware measures for that image file;
+   - that Google signed the firmware in MRTD;
+   - that the quote commits to that key.
 4. **The program is this source.** The image's SHA-256 is in `docs/live/builder.txt`. Built from
-   nothing on a machine of GitHub's, from the commit named there, it is the same file byte for byte,
-   and the guest's quote passes those questions against the file built there: the workflow is
-   [`image.yml`](.github/workflows/image.yml). Anyone can see [its runs][image-runs] and whether
-   each passed; GitHub shows a run's log, with the hashes in it, to whoever is signed in. It runs
-   again whenever the files under `docs/live` change.
+   scratch on a GitHub runner, from the commit named there, it is the same file byte for byte, and the
+   guest's quote passes those checks against the file built there. The workflow is
+   [`image.yml`](.github/workflows/image.yml). Anyone can see [its runs][image-runs] and whether each
+   passed. GitHub shows a run's log, with the hashes in it, to anyone who is signed in. The workflow
+   runs again whenever the files under `docs/live` change.
 
-**The keys it has bid under.** A guest draws its key when it starts, so each start on Google Cloud
-has had another. These are all eleven since the first bid from there, with the first and last slot
-a bid under each was sent and its time (UTC, November 2026), from the feed's records by
-`evm/builder/tools/keys.py`. A relay's public list of the blocks it received for a slot
-(`/relay/v1/data/bidtraces/builder_blocks_received?slot=`) has rows with these in `builder_pubkey`:
-looked up for one slot each of the first key, the ninth and the last, Flashbots' list had them all
-and Aestus' two of the three (for the third slot it lists nothing from anyone). How long a relay keeps that list is its own affair. Only the last
-key has its quote published here, so that the ten before it were a guest's is our word; what the
-lists bear out is what was bid under them.
+**The keys it has bid under.** A guest generates its key when it starts, so each start on Google Cloud
+has had a different one. The table has all eleven since the first bid from there, with the first and
+last slot a bid was sent under each and its time (UTC, November 2026). It comes from the feed's
+records, by `evm/builder/tools/keys.py`.
+
+A relay's public list of the blocks it received for a slot
+(`/relay/v1/data/bidtraces/builder_blocks_received?slot=`) has rows with these keys in
+`builder_pubkey`. We looked up one slot each for the first key, the ninth and the last. Flashbots' list
+had all three, and Aestus' had two of the three (for the third slot it lists nothing from anyone). How
+long a relay keeps that list is up to the relay. Only the last key has its quote published here, so you
+have only our word that the ten before it belonged to a guest. What the lists do confirm is what was
+bid under them.
 
 | Key | First bid | Last bid | Slots bid in |
 |---|---|---|---|
@@ -668,120 +674,130 @@ lists bear out is what was bid under them.
 | `0xb46fe0fe7332bf88bc9ee36536e325bf81de98508421f50eb505cadb1f33ef736da1400bc07663874f612e0ce378f826` | 15741375, 11-26 19:15 | 15742742, 11-26 23:48 | 1,311 |
 | `0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604` | 15742766, 11-26 23:53 | running | |
 
-Where this is thinner than it looks:
+Where this is weaker than it looks:
 
-- The image has been built on two machines, ours and GitHub's (Ubuntu 26.04 and 24.04), with the
-  same release of Lean, whose compilers do all the compiling, and the same ready-made modules of
-  mathlib, fetched from mathlib's cache. Nobody here has built either of those from source.
-- Intel's verdict on the platform (its TCB status, and the lists of revoked certificates) is asked
-  by `scripts/tdx-standing`, written here and tested against Intel's answers of one day; it has not
-  been compared with Intel's own verification library. The page in the browser does not ask at all.
-  Nothing looks for a statement of Google's since withdrawn.
-- RTMR0, the machine's configuration as the firmware measured it, was the same on every start seen
-  and is not worked out from anything.
-- The guest's port is plain TCP that asks nobody who they are. Firewall rules of Google's let in two
-  senders: the feeder's address, and the machine the door below runs on. Whoever can send from either,
-  or stands between, can do what the feeder can. A program stands beside the port for everybody else and passes on only requests for a
-  key with its quote, and sealed transactions (`evm/builder/door`, at the address in
-  `docs/live/door.json` since 2026-11-25): through it anybody can have a quote made for random bytes
-  of their own, which <https://posix4e.github.io/cluck/send.html> does before it seals anything. It
-  runs on an ordinary machine of Google's that is measured by nobody and could ask the guest whatever
-  the feeder can; no transaction of a stranger's has come through it yet, and none has landed.
-  While the guest keeps a sealed transaction it shows the feeder none of its blocks, so the feeder's
-  node cannot say whether they were valid, and anybody can now bring that about for an hour a message:
-  for those blocks the relays' answers are all there is. In the door's first hour that was 33 of
-  1,077 bids, all while this project's own test messages were kept.
-- A guest that starts again has new keys, and the record here is written by hand after a start.
-  The feeder says when the two differ; until someone acts on that, the page of step 2 names a key
-  the guest no longer has, as it did for more than three hours in the night of 2026-11-24.
+- The image has been built on two machines, ours and GitHub's (Ubuntu 26.04 and 24.04), with the same
+  Lean release, whose compilers do all the compiling, and the same prebuilt mathlib modules, fetched
+  from mathlib's cache. Nobody here has built either of those from source.
+- Intel's verdict on the platform (its TCB status, and the certificate revocation lists) is fetched by
+  `scripts/tdx-standing`. We wrote that script and tested it against Intel's answers from one day. It
+  has not been compared with Intel's own verification library. The page in the browser does not ask
+  Intel at all. Nothing checks whether Google has withdrawn a statement since it was signed.
+- RTMR0, the machine's configuration as the firmware measured it, was the same on every start we saw.
+  It is not derived from anything.
+- The guest's port is plain TCP with no authentication. Google firewall rules let in two senders: the
+  feeder's address, and the machine the door runs on. Anyone who can send from either, or who sits in
+  between, can do what the feeder can.
+- A program sits in front of the port for everybody else. It passes on only requests for a key with its
+  quote, and sealed transactions (`evm/builder/door`, at the address in `docs/live/door.json` since
+  2026-11-25). Through it anybody can have a quote made for random bytes of their own, which
+  <https://posix4e.github.io/cluck/send.html> does before it seals anything. The door runs on an
+  ordinary Google machine that nobody measures and that could ask the guest anything the feeder can.
+  No transaction from a stranger has come through it yet, and none has landed.
+- While the guest holds a sealed transaction it shows the feeder none of its blocks, so the feeder's
+  node can't say whether they were valid. Anybody can now cause that, for an hour per message. For
+  those blocks the relays' answers are all there is. In the door's first hour that was 33 of 1,077
+  bids, all while this project's own test messages were held.
+- A guest that restarts has new keys, and the record here is written by hand after a start. The feeder
+  reports when the two differ. Until someone acts on that, the page in step 2 names a key the guest no
+  longer has, as it did for more than three hours in the night of 2026-11-24.
 
 ## What is not done
 
-- **It does not win.** One block in some 29,650 slots bid in was taken unpaid, and by the relay's
-  list it was not the best bid for its slot (under what it does). No private order flow, no bundles, no blobs, nothing paid to the proposer beyond
-  what the block earns. None of that is shown, and bundles and a payment signed inside would be new code
-  inside; how much has not been measured.
-- **Nobody has tested what the feeder can learn about a sealed transaction.** The feeder sees no
-  sealed transaction's bytes. It does choose the rest of each block the transaction is tried in, as
-  often as it likes, and is told of each such block what is said under what a relying party trusts.
-  How much that gives away has not been tried, and the one to try it is somebody other than the
-  feeder. Until then the claim is the narrow one at the top.
-- **It is not fast.** One core, one block at a time, a third of a second a round. Its last bid of a
-  slot reaches a relay about 0.6 s after the slot begins (0.4 s until 2026-11-28); of 88 taken
-  bids looked up, 85 reached theirs later than 0.85 s after (under the numbers). Of the two blocks of
-  its own that a proposer took from Google Cloud, one was paid for and the other was not the highest
-  bid the relay lists for its slot (under what it does).
-- **A slot's last round can come to nothing, and the bid before it then stands.** A slot's last
-  round is begun as late as will fit. On earlier images its block sometimes came out with nothing in
-  it and was kept back, and the slot's last bid was then about three seconds old: in one slot of
-  twenty on the image of 17:12 UTC on 2026-11-25, in one of 36 on the image of 19:15 on the 26th.
-  The image that runs is sent only what it has not been and goes on from the block before: in its
-  first 1,095 slots at the relays the only two such slots were ones an hour's run of the feed
-  began in, and in 1,000 slots where it is developed three had such a last round. What is left of it: a block past half a block's gas, and a block with a sealed
-  transaction in it, are still built from nothing every round. (How it came to this is in the
-  record at the end.)
-- **A full pool, or one slow transaction, has kept it from bidding, and may again.** The feeder takes
-  at most 400 transactions from its node's pool, gives a round no more than fits its time, and
-  leaves out transactions that call the point-evaluation and BLS12-381 precompiled contracts: that
-  arithmetic is still Jaune's (the third-party EVM in Lean named under what is inside) on numbers of
-  any size, and one such call cost the guest 3 s. The guest has a limit of its own as well, so that
-  this does not rest on the feeder: a table says what each precompiled contract costs in time for
-  its input, from measurements on the guest's runtime, and a transaction in a block being built
-  gets a quarter of a second of it; a call there is none left for fails without being run and the
-  transaction is left out. What that leaves: the table is an estimate, and for four BLS12-381
-  contracts a guess above the ones measured; work outside precompiled contracts is bounded by gas
-  alone, which was not measured against time; a transaction left out costs its quarter second again
-  every round, since the feeder is not told; and transactions that need those contracts for longer
-  than that are still not built in at all. (What happened, and what was tried, is in the record at
-  the end.)
-- **When the proposer's own account spends in the block, it does not bid.** A block's worth is counted
-  as what the proposer's fee recipient holds after it over what it held before, and the block names that
-  account as the one fees go to; there is no payment transaction of the guest's, and none at all in what
-  runs today. In slot 15734425 (19:38 UTC on
-  2026-11-25) that account sent 0.06 ETH of its own in a transaction that was in the public pool; this
-  builder put it in, as it puts in any, the account ended the block with less than it began, and nine
-  valid blocks of up to 72 transactions counted as paying nothing and were not sent. One slot of the 8,690
-  built for from Google Cloud by then; it has not been counted since. A smaller spend would not stop a bid and would make it too low; how often
-  that happened is not counted. The remedies are a payment signed inside, or leaving that account's
-  transactions out; neither is done.
-- **After a slot with no block it has bid once.** The feeder asked for a block only when the chain had a
-  new one, so when a proposer proposed nothing this builder sat the next slot out: three slots in a
-  thousand in the run here on the code of 12:47, and the same in every number before it. Since 12:28 UTC
-  on 2026-11-25 the
-  feeder builds for the next slot on the same parent once a slot has gone some seconds with no block.
-  That was tried by pretending slots were empty (115 blocks, all valid by reth's validator), and that
-  afternoon a slot stayed empty while the builder on Google Cloud was bidding (15732467): it built three
-  blocks for the slot after, and all four relays answered 200 to the first two. One slot is not a rate.
-  (In the run here on the image of 17:12 two slots were empty, and a block was sent for the slot after each.)
-  And a block that comes late looks the same as none until it comes. The wait was four seconds at first,
-  and blocks are the head at the feeder's node later than that once in 29, an epoch's first block nearly
-  always: nine bids on the old parent drew the thirteen refusals said in the record at the end, in three hours. The wait is
-  now seven seconds, and the feeder looks once more for a late block before it asks the guest. About one
-  head in 370 is later than that, and for those a bid on the old parent can still go out, which a relay
-  that has the late block refuses.
+- **It does not win.** One block was taken unpaid in some 29,650 slots bid in, and by the relay's list
+  it was not the best bid for its slot (under "What it does"). It has no private order flow, no
+  bundles, no blobs, and pays the proposer nothing beyond what the block earns. None of those is shown
+  here. Bundles and a payment signed inside would mean new code inside, and we have not measured how
+  much.
+- **Nobody has tested what the feeder can learn about a sealed transaction.** The feeder does not see
+  a sealed transaction's bytes. It does choose the rest of each block the transaction is tried in, as
+  often as it likes, and for each such block it is told what is listed under "What a relying party
+  trusts". How much that gives away has not been tried, and the one to try it should be somebody other
+  than the feeder. Until then the claim is the narrow one at the top.
+- **It is not fast.** It uses one core, builds one block at a time, and takes a third of a second per
+  round. Its last bid of a slot reaches a relay about 0.6 s after the slot begins (0.4 s until
+  2026-11-28). Of 88 taken bids we looked up, 85 reached theirs later than 0.85 s after (under the
+  numbers). Of the two blocks of its own that a proposer took from Google Cloud, one was paid for and
+  the other was not the highest bid the relay lists for its slot (under "What it does").
+- **A slot's last round can come to nothing, and the bid before it then stands.** A slot's last round
+  is started as late as will fit. On earlier images its block sometimes came out empty and was held
+  back, and the slot's last bid was then about three seconds old. That happened in one slot in twenty
+  on the image of 17:12 UTC on 2026-11-25, and in one in 36 on the image of 19:15 on the 26th. The
+  current image is sent only what it has not already been sent and continues from the block before. In
+  its first 1,095 slots at the relays, the only two such slots were ones that an hourly run of the
+  feed began in, and in 1,000 slots on our own machine three had such a last round. What remains: a
+  block past half a block's gas, and a block with a sealed transaction in it, are still built from
+  scratch every round. (How it came to this is in the record at the end.)
+- **A full mempool, or one slow transaction, has kept it from bidding, and may again.** The feeder
+  takes at most 400 transactions from its node's mempool, gives a round no more than fits its time,
+  and leaves out transactions that call the point-evaluation and BLS12-381 precompiled contracts.
+  That arithmetic is still Jaune's (the third-party EVM in Lean named under "What is inside"), on
+  numbers of any size, and one such call cost the guest 3 s.
+
+  The guest also has a limit of its own, so that this does not depend on the feeder. A table says what
+  each precompiled contract costs in time for its input, from measurements on the guest's runtime. A
+  transaction in a block being built gets a quarter of a second of that time. A call that there is no
+  time left for fails without being run, and the transaction is left out.
+
+  What that leaves open: the table is an estimate, and for four BLS12-381 contracts it is a guess set
+  above the measured ones. Work outside precompiled contracts is bounded by gas alone, which we have
+  not measured against time. A transaction that is left out costs its quarter second again every
+  round, because the feeder is not told. And transactions that need those contracts for longer than
+  that are still not built in at all. (What happened, and what was tried, is in the record at the
+  end.)
+- **When the proposer's own account spends in the block, it does not bid.** A block's value is counted
+  as what the proposer's fee recipient holds after the block minus what it held before, and the block
+  names that account as the one fees go to. The guest makes no payment transaction, and there is none
+  at all in what runs today.
+
+  In slot 15734425 (19:38 UTC on 2026-11-25) that account sent 0.06 ETH of its own in a transaction
+  that was in the public mempool. This builder put it in, as it puts in any transaction. The account
+  ended the block with less than it began with, so nine valid blocks of up to 72 transactions counted
+  as paying nothing and were not sent. That was one slot of the 8,690 built for from Google Cloud by
+  then. It has not been counted since. A smaller spend would not stop a bid but would make it too low,
+  and we have not counted how often that happened. The fixes are a payment signed inside, or leaving
+  that account's transactions out. Neither is done.
+- **After a slot with no block it has bid once.** The feeder used to ask for a block only when the
+  chain had a new one. So when a proposer proposed nothing, this builder sat out the next slot: three
+  slots in a thousand in the run on our machine on the code of 12:47, and the same in every number
+  before it.
+
+  Since 12:28 UTC on 2026-11-25 the feeder builds for the next slot on the same parent once a slot has
+  gone some seconds with no block. We tested that by pretending slots were empty (115 blocks, all
+  valid by reth's validator). That afternoon a slot stayed empty while the builder on Google Cloud was
+  bidding (15732467). It built three blocks for the slot after, and all four relays answered 200 to
+  the first two. One slot is not a rate. (In the run on our machine on the image of 17:12 two slots
+  were empty, and a block was sent for the slot after each.)
+
+  A block that arrives late looks the same as none until it arrives. The wait was four seconds at
+  first. Blocks become the head at the feeder's node later than that once in 29, nearly always an
+  epoch's first block, and in three hours nine bids on the old parent drew the thirteen refusals
+  described in the record at the end. The wait is now seven seconds, and the feeder looks once more
+  for a late block before it asks the guest. About one head in 370 is later than that. For those a
+  bid on the old parent can still go out, and a relay that has the late block refuses it.
 - **One feeder, at somebody's home.** When that machine or its link stops, the builder stops.
 - **Side channels.** The key's field arithmetic was written to take the same steps whatever the key,
   and a script reads its machine code for conditional jumps (`evm/scripts/check-secret-code`). The
-  curve arithmetic above it is not read that way, nothing was measured on a running guest, and no
-  other code here had that care. Firmware shares the guest's address space.
-- **The one port is not all that answers.** One TCP port listens. The guest also answers ARP, pings and IPv6
-  neighbour discovery, puts fragments together, and reads DNS answers and everything the relays send.
-  All of that is Lean; none of it is proved.
+  curve arithmetic above it is not checked that way, nothing was measured on a running guest, and no
+  other code here was written with that care. Firmware shares the guest's address space.
+- **The one port is not all that answers.** One TCP port listens. The guest also answers ARP, pings
+  and IPv6 neighbour discovery, reassembles fragments, and reads DNS answers and everything the relays
+  send. All of that is Lean. None of it is proved.
 - **Certificates** are not checked for revocation, and the date they are judged at is the feeder's
   word.
-- **Young code, all of it, and read by nobody else.** The repository's first commit is of 2026-11-16;
-  `evm/` began on the 19th as a service that checks blocks, and building blocks, signing bids and the
-  engine that runs the transactions are of the 21st. The TCP was
-  rewritten and the driver for Google's card written in the week of these numbers. Nobody outside the
-  project has reviewed any of it. The code that reads the feeder's requests and the network's bytes is
-  tested on what was written for it and on what mainnet sent; none of it has been fuzzed.
-- **The card is believed more than it need be.** The drivers bound what a card's answers can make them
-  do, and have not been tried against a card that misbehaves on purpose. One store to a register of
-  Google's card goes by the firmware's word for where the register is, with nothing to catch a wrong
-  word.
-- **Out of memory, the guest stops**, and a guest that starts again has new keys. Its heap is 512 MiB;
-  what is held for unfinished requests is bounded, and a single request of the largest size allowed (32
-  MiB) has not been tried.
+- **All of the code is young, and nobody else has read it.** The repository's first commit is from
+  2026-11-16. `evm/` began on the 19th as a service that checks blocks. Building blocks, signing bids
+  and the engine that runs the transactions are from the 21st. The TCP was rewritten and the driver
+  for Google's card written in the week of these numbers. Nobody outside the project has reviewed any
+  of it. The code that parses the feeder's requests and bytes from the network is tested on what was
+  written for it and on what mainnet sent. None of it has been fuzzed.
+- **The network card is trusted more than it needs to be.** The drivers bound what a card's answers
+  can make them do, but they have not been tested against a card that misbehaves on purpose. One write
+  to a register of Google's card relies on the firmware's word for where the register is, with nothing
+  to catch a wrong answer.
+- **Out of memory, the guest stops**, and a guest that restarts has new keys. Its heap is 512 MiB.
+  What is held for unfinished requests is bounded. A single request of the largest size allowed
+  (32 MiB) has not been tried.
 
 ## Reproduce it
 

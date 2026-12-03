@@ -61,8 +61,8 @@ feeder had stopped itself because of refusals that are described in the record a
 Four things it is not:
 
 - **It is not a competitive builder.** It sees only the public mempool. At the median its blocks were
-  worth a fifth to two fifths of the winning ones, and as little as a twentieth when summed (eleven
-  measurements, below). A proposer has taken one of its blocks with nothing paid for it, out of some
+  worth 18% to 45% of the winning ones, and as little as 4.5% when summed (twelve measurements,
+  below). A proposer has taken one of its blocks with nothing paid for it, out of some
   29,650 slots it bid in, and that block was not the best bid for its slot (under "What it does").
 - **It protects nothing private yet.** The running instance holds a key for signing bids, which
   protects no money. Anybody has been able to send it a sealed transaction since 2026-11-25, through a
@@ -309,271 +309,313 @@ transaction:
 
 ## What it does
 
-Each slot the guest is handed pending transactions and proofs, builds a block, signs the bid with a BLS
-key drawn inside the guest, and posts block and bid to the relays over TLS connections of its own. It
-does that again about three times a second until about half a second after the slot has begun, each
-time with what has arrived since. (Until 02:14 UTC on 2026-11-27 the answer to a slot's last bid was
-due 0.7 s before the slot. In the half hour looked at, the bids that proposers took had reached their
-relays about a second into the slot, as the numbers say below, and a relay takes bids until it has
-handed a block over.) (A round took about a second until 2026-11-26, three quarters of one on the image of 15:19 UTC
-that day and half of one on the image of 19:15.)
+Each slot the guest is given pending transactions and proofs. It builds a block, signs the bid with a
+BLS key generated inside the guest, and posts the block and bid to the relays over its own TLS
+connections. It does that again about three times a second until about half a second after the slot
+has begun, each time with what has arrived since.
 
-Since the image of 23:53 UTC on 2026-11-26 a round goes on from the block the round before built. The
-guest keeps that block as it stood after its last transaction, with the engine's state and what the
-state root was worked out with, and when the next request is for the same block and proposes the same
-transactions and more, it runs only the new ones, after those already in. A round that goes on cannot
-come out with less than the one before it. A block that has passed half the gas a block may use is
-built from nothing again, in order of what each transaction pays, and so is a block the guest adds a
-sealed transaction to: nothing worked out from a sealed transaction is kept.
+Until 02:14 UTC on 2026-11-27 the answer to a slot's last bid was due 0.7 s before the slot. In the
+half hour we looked at, the bids that proposers took had reached their relays about a second into the
+slot (see the numbers below), and a relay accepts bids until it has handed a block over. A round took
+about a second until 2026-11-26, three quarters of a second on the image of 15:19 UTC that day, and
+half a second on the image of 19:15.
 
-Since the image of 15:19 UTC on 2026-11-26 the guest keeps what a request to build gave it: the proofs' trie nodes,
-contract codes and headers, up to 16 MiB and then none of them, and who signed each transaction of the
-last request. A round is then sent only what is new: of the bytes that the same rounds would have carried whole, 6%
-in the 1,000 slots the image that runs now was tried with. Until then it
-carried nothing from one request to build to the next but its keys, its connections and the sealed
-transactions. Nothing kept is taken on trust: a node or a code is found by its hash as one in the
-request is, the headers are checked to be a chain when they are given and kept as checked, and a signer is used only for the
-very signature it was worked out from. What does change is that a block now depends on the requests
-before it as well as its own, all of them the feeder's. [THREAT_MODEL.md](THREAT_MODEL.md) has the
-rest.
+Since the image of 23:53 UTC on 2026-11-26 a round continues from the block the previous round built.
+The guest keeps that block as it stood after its last transaction, along with the engine's state and
+the data the state root was computed from. When the next request is for the same block and proposes
+the same transactions plus more, the guest runs only the new ones, after those already in. A round that
+continues can't come out with less than the one before it. A block that has passed half the block gas
+limit is built from scratch again, ordered by what each transaction pays. So is a block the guest adds
+a sealed transaction to: nothing computed from a sealed transaction is kept.
 
-What the feeder does today, since none of it is in the image and all of it shapes the numbers. It
-proposes up to 400 pending transactions, best paying first; none is left out for whose it is. It
-leaves out transactions that carry blobs, and those that call the point-evaluation and BLS12-381
-precompiled contracts, which the guest runs too slowly; it holds back a transaction that touches
-very many accounts or storage slots until a round has time for its proofs. A relay that answers 500
-or more is left alone for ten minutes and longer; one that answers 429 is posted to no more often
-than every 1.3 s; one that refuses a block for an address on its list, or because the slot's
-proposer has not named this builder, is sent no more on that head, and the blocks still go to the
-others. (Flashbots' relay and Titan's refuse blocks that touch listed addresses: 126 such refusals
-in thirteen hours, in the record at the end.) And the feed stops itself, for a person to look,
-when more than one answer in twenty over fifty slots is a refusal or more than one block in twenty
-is not judged valid by its node.
+Since the image of 15:19 UTC on 2026-11-26 the guest keeps what a build request gave it: the proofs'
+trie nodes, contract codes and headers, up to 16 MiB and then none of them, and who signed each
+transaction of the last request. A round is then sent only what is new. In the 1,000 slots the current
+image was tested with, that was 6% of the bytes the same rounds would have carried in full. Before that
+image, the guest carried nothing from one build request to the next except its keys, its connections
+and the sealed transactions.
 
-Three blocks built in the guest are on mainnet. One (26463293) was built from the public pool. Two
-(26465583, 26470277) each hold a transaction that was sealed to the guest and that the feeder carried
-without seeing. All three won because a test wallet paid the proposer 0.02 ETH, in a transaction the
-feeder signed and proposed with the rest; the guest signs no payment. In both sealed cases the sender and the feeder were one program on one
-machine, so they show that the parts fit and nothing about an adversary. They were built on one machine
-here, where host and feeder are the same machine, by the images of 2026-11-21 and 22.
+Nothing kept is taken on trust. A node or a code is looked up by its hash, just as one in the request
+is. The headers are checked to form a chain when they are given, and kept as checked. A signer is used
+only for the exact signature it was recovered from. What does change is that a block now depends on the
+requests before it as well as its own, and all of them come from the feeder.
+[THREAT_MODEL.md](THREAT_MODEL.md) has the rest.
 
-A fourth was built in the trust domain on Google Cloud, by the image now running, and proposed: block
-26513991, slot 15754002, 13:20:47 UTC on 2026-11-28, hash
+**What the feeder does today.** None of this is in the image, and all of it shapes the numbers.
+
+- It proposes up to 400 pending transactions, best paying first. It leaves none out because of who sent
+  it.
+- It leaves out transactions that carry blobs, and those that call the point-evaluation and BLS12-381
+  precompiled contracts, which the guest runs too slowly.
+- It holds back a transaction that touches very many accounts or storage slots until a round has time
+  for its proofs.
+- A relay that answers 500 or more is left alone for ten minutes or longer.
+- A relay that answers 429 is posted to no more often than every 1.3 s.
+- A relay that refuses a block for an address on its blacklist, or because the slot's proposer has not
+  named this builder, is sent nothing more on that head. The blocks still go to the other relays.
+  (Flashbots' relay and Titan's refuse blocks that touch listed addresses: 126 such refusals in
+  thirteen hours, in the record at the end.)
+- The feed stops itself, for a person to look, when more than one answer in twenty over fifty slots is
+  a refusal, or when its node judges more than one block in twenty not valid.
+
+**Three blocks from our own machine.** Three blocks built in the guest are on mainnet from before the
+move to Google Cloud. One (26463293) was built from the public mempool. Two (26465583, 26470277) each
+contain a transaction that was sealed to the guest and that the feeder carried without seeing. All
+three won because a test wallet paid the proposer 0.02 ETH, in a transaction the feeder signed and
+proposed with the rest. The guest signs no payments. In both sealed cases the sender and the feeder
+were one program on one machine, so they show that the parts fit together and say nothing about an
+adversary. They were built on our own machine, where host and feeder are the same machine, by the
+images of 2026-11-21 and 22.
+
+**A fourth, paid for, from Google Cloud.** Block 26513991 was built in the TDX VM on Google Cloud by
+the image now running, and proposed: slot 15754002, 13:20:47 UTC on 2026-11-28, hash
 `0x584d6d7822c32cdd7fa383f254038426fcc3c643565ec28edee3d3a8269ed0b2`, extra data `cluck`. It holds
 107 transactions and used 45.7 million gas. Flashbots' relay and Titan's list it as delivered under
 the builder key `0x96b099d9…928e3604`, the key in the table under "Check it yourself" and the one
-the running guest's quote names. It was taken because it was paid for, like the three before it. The
-owner told the feeder to add 0.01 ETH to the bids of five slots (the button `THREAT_MODEL.md`
-describes), and the first of the five was taken: the bid was 0.01176 ETH, of which 0.01 was that
-payment, the block's first transaction, signed by the feeder with the test wallet's key and proposed
-with the rest from the public pool. The guest signs no payment and does not know one from any other
-transaction. Without it the block was worth 0.00176 ETH, and the highest bid not ours that Titan's
-list holds for the slot was 0.00422 ETH. The slot was one of the few where the guest starts over on
-a large block: three rounds and not twenty-five, the last answered 0.42 s before the slot began and
-at Flashbots' relay 1.03 s before it. The next four slots' bids carried no payment, and the feed went
-on as before. What this shows: a block built in that guest, on that cloud, is one that relays hand on
-and a proposer signs, and it is valid on the chain. What it does not show: that such a block wins
-unpaid. No sealed transaction was in it.
+named in the running guest's quote.
 
-A fifth was taken with nothing paid for it: block 26532817, slot 15772880, 04:16:23 UTC on
-2026-12-01, hash `0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7`, extra data
+It was taken because it was paid for, like the three before it. The owner told the feeder to add
+0.01 ETH to the bids for five slots (the button `THREAT_MODEL.md` describes), and the first of the
+five was taken. The bid was 0.01176 ETH, of which 0.01 was that payment. The payment is the block's
+first transaction, signed by the feeder with the test wallet's key and proposed with the rest from the
+public mempool. The guest signs no payments and can't tell one from any other transaction. Without the
+payment the block was worth 0.00176 ETH, and the highest bid from anyone else in Titan's list for the
+slot was 0.00422 ETH.
+
+The slot was one of the few where the guest starts over on a large block. It had three rounds, not
+twenty-five, and the last was answered 0.42 s before the slot began and, at Flashbots' relay, 1.03 s
+before it. The next four slots' bids carried no payment, and the feed went on as before.
+
+So relays pass on a block built in that guest on that cloud, a proposer signs it, and it is valid on
+chain. That says nothing about whether such a block wins without a payment. There was no sealed
+transaction in it.
+
+**A fifth, with nothing paid for it.** Block 26532817 was taken at slot 15772880, 04:16:23 UTC on
+2026-12-01: hash `0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7`, extra data
 `cluck`, built on Google Cloud by the same image under the same key. It holds 156 transactions from
-the public pool and used 7.9 million gas. The bid was 0.00271 ETH, which is those transactions' fees
-and nothing else: the button was not pressed, the feeder signed no payment, and the test wallet holds
-what it held before. Of the four relays the slot's proposer was registered at Flashbots' alone, and
+the public mempool and used 7.9 million gas. The bid was 0.00271 ETH, which is those transactions' fees
+and nothing more. The button was not pressed, the feeder signed no payment, and the test wallet holds
+what it held before. Of the four relays, the slot's proposer was registered only at Flashbots', and
 Flashbots' public list names the block as delivered under the builder key. It was the last of the
 slot's twenty-six rounds, and the relay's list has it received 0.65 s after the slot began.
 
-Why it was taken cannot be read from what is public, and it was not for being the best block.
-Flashbots' list of the bids it received for that slot holds 83, from fifteen keys. Ten of the other
-keys bid more than this one at some time in the slot, 0.00310 ETH at most, and seven had a higher bid
-received before ours, six of them within the 0.15 s before it. The list does not say when a bid had
-passed the relay's validation, nor when the proposer asked. Ours used 7.9 million gas where those
-seven used 19 to 30 million, and a smaller block may be through validation sooner: that would explain
-it, and it is a guess. What this shows: a block of this builder's can be taken on its bid alone, with
-nobody paying for it. What it does not show: that the builder competes. It is one slot of the 29,650
-this image had bid in by then, and what its blocks are worth beside the winning ones is under the
-numbers.
+Public data can't tell us why it was taken, and it was not because it was the best block. Flashbots'
+list of the bids it received for that slot has 83, from fifteen keys. Ten of the other keys bid more
+than this one at some time in the slot, up to 0.00310 ETH. Seven had a higher bid received before ours,
+six of them within the 0.15 s before it. The list does not say when a bid passed the relay's
+validation or when the proposer asked. Ours used 7.9 million gas where those seven used 19 to 30
+million, and a smaller block may get through validation sooner. That would explain it, but it is a
+guess.
+
+So a block from this builder can be taken on its bid alone, with nobody paying for it. That does not
+mean the builder competes. It is one slot out of the 29,650 this image had bid in by then. What its
+blocks are worth next to the winning ones is under the numbers.
 
 ## Numbers
 
-**What runs now, and the record whole.** The image described above has bid since 23:53 UTC on
-2026-11-26, and since 02:14 on the 27th its rounds go on into the slot; the list after this paragraph
-has its numbers, a day of them among them. All
-the images together, from 18:30 UTC on 2026-11-24 to 23:48 on the 26th: 15,991 slots went by and a bid
-was sent in 13,028. Of the 2,963 without, 2,706 have no record (the feed was stopped, 2,515 of them
-from 06:40 to 15:03 on the 26th, or an image was being changed), in 201 no relay held a
-registration, in 54 a block was built and nothing sent, and in two nothing was built. 83,410 blocks
-were sent: 83,377 were judged valid afterwards and 33 could not be judged (the guest showed the
-feeder no block then; the last section says why); none was judged invalid. The relays gave 262,063 answers: 189,992 of
-200, 71,707 of 202, 166 refusals of 400, 75 of 429, 68 of 500 or more, and 55 posts had no answer.
-No proposer took a block in that record: the three blocks on mainnet (under what it does) are of the
-days before it, built on one machine here and paid for. That record is taken image by image in the last section of this report;
-its numbers are of images that no longer run.
+**What runs now, and the whole record.** The image described above has bid since 23:53 UTC on
+2026-11-26, and since 02:14 on the 27th its rounds continue into the slot. Its numbers, including a
+full day of them, are in the list after this paragraph.
 
-**The image that runs**, on Google Cloud (`c3-standard-4` with TDX, us-central1, about 23 cents an
-hour), fed over the internet from a node 12 ms away, bidding at four relays with nothing paid for a
+For all the images together, from 18:30 UTC on 2026-11-24 to 23:48 on the 26th:
+
+- 15,991 slots went by and a bid was sent in 13,028.
+- Of the 2,963 without a bid, 2,706 have no record: the feed was stopped (2,515 of them from 06:40 to
+  15:03 on the 26th) or an image was being changed. In 201 no relay held a registration. In 54 a block
+  was built and nothing sent. In two nothing was built.
+- 83,410 blocks were sent. 83,377 were judged valid afterwards and 33 could not be judged (the guest
+  showed the feeder no block then, and the last section says why). None was judged invalid.
+- The relays gave 262,063 answers: 189,992 were 200, 71,707 were 202, 166 were refusals with 400, 75
+  were 429, and 68 were 500 or more. Another 55 posts had no answer.
+- No proposer took a block in that record. The three blocks on mainnet from that time (under "What it
+  does") are from the days before it, built on our own machine and paid for.
+
+The last section of this report goes through that record image by image. Its numbers are from images
+that no longer run.
+
+**The image that is running**, on Google Cloud (`c3-standard-4` with TDX, us-central1, about 23 cents
+an hour), fed over the internet from a node 12 ms away, bidding at four relays with nothing paid for a
 win:
 
-- **Its first hour there**, from 23:53 UTC on the 26th: 300
-  slots went by and a bid was sent in 295, 98.3%; in the other five no relay held a registration
-  from the proposer, and no slot was built for with nothing sent. 5,795 blocks built and 5,166
-  sent, every one judged valid afterwards; 5,388 of the rounds went on from the block before. No
-  round ended after its slot began, and none had nothing in it. 19 rounds a slot, 0.34 s a round
-  (one in ten over 0.62 s) and the last bid 0.80 s before the slot, at the median. Of 14,339
-  answers 13,174 were 200 and 1,164 were 202 (a 202 says the bid was under the relay's floor and
-  the block was not checked; that a 200 means the relay ran the block rests on a few rows of two
-  relays' lists that were looked at, as the record at the end says, so "valid" in this report is
-  the feeder's own node's verdict); one was 429 ("too many requests"), in the first
-  minute, and that relay has been posted to less often since, in 2,373 of the rounds.
-- **The first hour with its rounds going on into the slot**, from 02:14 UTC on the 27th: 300 slots
-  and a bid sent in 294; five had no registration and one was the slot the feed began in. 6,569
-  blocks built and 6,082 sent, every one judged valid afterwards. 284 rounds ended after their
-  slot began, as they are now meant to, in 283 slots; 22 rounds a slot, and the answer to the last
-  bid was back 0.55 s after the slot began, at the median. Of 16,932 answers 15,356 were 200 and
-  1,574 were 202, one was 429 and one post had no answer; no relay refused a block for coming
-  late.
-- **What relays say to a bid that comes after the slot began**, 02:14 to 05:19 UTC on the 27th:
-  889 rounds had their answers back after their slot began, most by 0.5 to 0.7 s and twelve by
-  1 to 1.9 s, and of the 2,828 answers to them 2,823 were 200 or 202, two posts had no answer,
-  and three were 400. Two of the three were for something else (an address a relay keeps a list
-  of, and a proposer who takes blocks only from builders it names). One was for coming late: in
-  slot 15744140 a bid whose answers were back 0.68 s after the slot began was told "submitted
-  block is for past slot" by Ultrasound's relay and taken by the other three. The feeder sends
-  no more for a slot once a relay says so. So in three hours no relay refused by the clock.
-  (The next came at 09:46: Titan's relay, "late sim, already on next slot", to a bid whose
-  answers were back 1.35 s after its slot began.)
-- **A day of that**, 02:14 UTC on the 27th to 02:51 on the 28th, 24.6 hours in 25 runs of the
-  feed (`builder/tools/day.py`): 7,384 slots went by and a bid was sent in 7,277, 98.6%. In 106
-  no relay held a registration from the proposer, and one was the slot the feed first began in;
-  none has no record. 174,950 blocks built, 166,271 of them going on from the block before, and
-  160,542 sent, every one judged valid afterwards. 24 rounds a slot, 0.35 s a round (one in ten
-  over 0.58 s), and the answer to the slot's last bid back 0.54 s after the slot began, at the
-  median. Of 438,503 answers 401,107 were 200 and 37,267 were 202; 82 were refusals and 47 posts
-  had no answer. The refusals: 25 of 429 ("too many requests"); 23 "builder not in proposer's trusted
-  list" and five "blacklisted address", which are about the proposer and the block; 13 that
-  said the slot was past; four "payload attributes not (yet) known" and two "could not find
-  parent block"; ten of 500 or more. The 13 are all the refusals for coming late in the day:
-  eight from Titan's relay, each to a bid whose answers were back 1.3 s or more after its slot
-  began, and five from two other relays at 0.42 to 0.68 s, in four slots. Of the 912 rounds
-  whose answers were back 0.7 to 1 s after the slot began none was refused so. In three slots
-  besides the one the feed began in, the last round came out with nothing in it and the slot's
-  bid was an earlier one; 89 slots (1.2%) had a block past half the gas cap, which the guest
-  builds from nothing each round, and those had six rounds at the median. No proposer took a
-  block, and nothing was paid for one. (The feeder can add a payment to the proposer to a slot's
-  blocks when its owner tells it to, as `THREAT_MODEL.md` says; from 15:52 it ran able to, and
-  was not told to.)
-- **Before it went there, 1,000 slots where this is developed**, in a trust domain against the test relay,
-  on the image's twin for that relay (the same code but for the list of relays and their
-  certificates' roots, so another file with another measurement)
-  (20:19 to 23:39 UTC on the 26th): a block sent in 998 slots. The two without had one round
-  each, of 10.5 MB after 7 s of gathering proofs for more than 900 accounts: one block came out
-  with nothing in it, and the guest kept the other back because a transaction ran it 0.6 s past
-  the time the request allowed. 34,298 rounds, of which 34,294 gave a block, every one judged
-  valid by the node there, and four were a head's first round with a witness that fell short and
-  no block. 32,984 rounds went on from the block before. 36 rounds a slot and 0.18 s a round at
-  the median, 0.05 s of it the guest's, where the image before it had 14 rounds a slot in the
-  same test. One round ended after its slot began, by 1.15 s: its request was 8.7 MB and took
-  the feeder 3.2 s to gather; the slot's bid before it was 2.9 s before the slot. In two more
-  slots the last round came out with nothing in it, because the block had passed half a block's
-  gas and was built from nothing with too little time left; the slot's earlier bid stood.
-- **And 300 slots on a test machine on Google Cloud**, fed over the internet with no relay: a block
-  in every slot, 3,363 of 3,364 rounds built and judged valid, 3,024 gone on. A round 0.30 s
-  where the image of 15:19 took 0.89 s in the same kind of run, the feeder's wait for the guest
-  0.14 s of it where 0.50. (The image of 19:15 was not run that way.)
-- **The same 74 requests put to three images in a trust domain**: 240 ms a request by the
-  guest's own count on the image of 15:19, 108 ms on the image of 19:15, 84 ms on this one built
-  from nothing and 34 ms going on. Of the 34, at the median of each part: 1 to read the request, 12 to the last
-  transaction, 13 to end the block (the state root, mostly) and 9 to sign.
+- **Its first hour there**, from 23:53 UTC on the 26th.
+  - 300 slots went by and a bid was sent in 295, or 98.3%. In the other five no relay held a
+    registration from the proposer. No slot was built for with nothing sent.
+  - 5,795 blocks were built and 5,166 sent, and every one was judged valid afterwards. 5,388 of the
+    rounds continued from the block before. No round ended after its slot began, and none was empty.
+  - At the median there were 19 rounds a slot, a round took 0.34 s (one in ten took over 0.62 s), and
+    the last bid was 0.80 s before the slot.
+  - Of 14,339 answers, 13,174 were 200 and 1,164 were 202. One was 429 ("too many requests"), in the
+    first minute, and that relay has been posted to less often since, in 2,373 of the rounds.
+  - A 202 means the bid was under the relay's floor and the block was not checked. That a 200 means
+    the relay ran the block rests on a few rows of two relays' lists that we looked at, as the record
+    at the end says. So "valid" in this report is the verdict of the feeder's own node.
+- **The first hour with its rounds continuing into the slot**, from 02:14 UTC on the 27th.
+  - 300 slots, and a bid sent in 294. Five had no registration and one was the slot the feed began in.
+  - 6,569 blocks were built and 6,082 sent, and every one was judged valid afterwards.
+  - 284 rounds ended after their slot began, as they are now meant to, in 283 slots. There were 22
+    rounds a slot, and the answer to the last bid was back 0.55 s after the slot began, at the median.
+  - Of 16,932 answers, 15,356 were 200 and 1,574 were 202. One was 429 and one post had no answer. No
+    relay refused a block for being late.
+- **What relays say to a bid that arrives after the slot began**, 02:14 to 05:19 UTC on the 27th.
+  - 889 rounds had their answers back after their slot began, most by 0.5 to 0.7 s and twelve by 1 to
+    1.9 s. Of the 2,828 answers to them, 2,823 were 200 or 202, two posts had no answer, and three
+    were 400.
+  - Two of the three were for something else: a blacklisted address, and a proposer who takes blocks
+    only from builders it names.
+  - One was for being late. In slot 15744140 a bid whose answers were back 0.68 s after the slot began
+    was told "submitted block is for past slot" by Ultrasound's relay and accepted by the other three.
+    The feeder sends nothing more for a slot once a relay says so.
+  - So in three hours no relay refused by the clock. (The next such refusal came at 09:46: Titan's
+    relay said "late sim, already on next slot" to a bid whose answers were back 1.35 s after its slot
+    began.)
+- **A day of that**, 02:14 UTC on the 27th to 02:51 on the 28th, 24.6 hours in 25 runs of the feed
+  (`builder/tools/day.py`).
+  - 7,384 slots went by and a bid was sent in 7,277, or 98.6%. In 106 no relay held a registration
+    from the proposer, and one was the slot the feed first began in. None has no record.
+  - 174,950 blocks were built, 166,271 of them continuing from the block before, and 160,542 were
+    sent. Every one was judged valid afterwards.
+  - At the median there were 24 rounds a slot, a round took 0.35 s (one in ten took over 0.58 s), and
+    the answer to the slot's last bid was back 0.54 s after the slot began.
+  - Of 438,503 answers, 401,107 were 200 and 37,267 were 202. 82 were refusals and 47 posts had no
+    answer.
+  - The refusals: 25 were 429 ("too many requests"). 23 were "builder not in proposer's trusted list"
+    and five were "blacklisted address", which are about the proposer and the block. 13 said the slot
+    was past. Four were "payload attributes not (yet) known" and two "could not find parent block".
+    Ten were 500 or more.
+  - The 13 are all the refusals for being late in the day. Eight were from Titan's relay, each to a
+    bid whose answers were back 1.3 s or more after its slot began. Five were from two other relays at
+    0.42 to 0.68 s, in four slots. Of the 912 rounds whose answers were back 0.7 to 1 s after the slot
+    began, none was refused that way.
+  - In three slots besides the one the feed began in, the last round came out empty and the slot's bid
+    was an earlier one. 89 slots (1.2%) had a block past half the gas limit, which the guest builds
+    from scratch each round, and those had six rounds at the median.
+  - No proposer took a block, and nothing was paid for one. (The feeder can add a payment to the
+    proposer to a slot's blocks when its owner tells it to, as `THREAT_MODEL.md` says. From 15:52 it
+    ran with that ability, and was not told to use it.)
+- **Before it went there, 1,000 slots on our own machine**, in a TDX VM against the test relay, from
+  20:19 to 23:39 UTC on the 26th. This was the image's twin for that relay: the same code except for
+  the list of relays and their certificate roots, so a different file with a different measurement.
+  - A block was sent in 998 slots. The two without had one round each, of 10.5 MB after 7 s of
+    gathering proofs for more than 900 accounts. One block came out empty, and the guest held the
+    other back because a transaction ran it 0.6 s past the time the request allowed.
+  - Of 34,298 rounds, 34,294 gave a block, and the node there judged every one valid. Four were a
+    head's first round with a witness that fell short, and gave no block. 32,984 rounds continued from
+    the block before.
+  - At the median there were 36 rounds a slot and a round took 0.18 s, 0.05 s of it in the guest. The
+    image before it had 14 rounds a slot in the same test.
+  - One round ended after its slot began, by 1.15 s. Its request was 8.7 MB and took the feeder 3.2 s
+    to gather. The slot's bid before it was 2.9 s before the slot.
+  - In two more slots the last round came out empty, because the block had passed half a block's gas
+    and was built from scratch with too little time left. The slot's earlier bid stood.
+- **And 300 slots on a test machine on Google Cloud**, fed over the internet with no relay. There was
+  a block in every slot. 3,363 of 3,364 rounds were built and judged valid, and 3,024 continued. A
+  round took 0.30 s where the image of 15:19 took 0.89 s in the same kind of run, and the feeder's wait
+  for the guest was 0.14 s of it where it had been 0.50. (The image of 19:15 was not run that way.)
+- **The same 74 requests put to three images in a TDX VM.** By the guest's own count a request took
+  240 ms on the image of 15:19, 108 ms on the image of 19:15, and on this one 84 ms built from scratch
+  and 34 ms continuing. Of the 34 ms, at the median of each part: 1 to read the request, 12 up to the
+  last transaction, 13 to finish the block (mostly the state root) and 9 to sign.
 
-**Against the blocks proposers took**, as relays' public lists give what each paid. Measured twelve
-times, over up to 6,290 slots a relay listed each: ours was 18% to 45% of theirs at the median, and 4.5% to 31%
-summed. Nine of them, the largest and the latest:
+**Against the blocks proposers took.** The relays' public lists give what each taken block paid. We
+measured this twelve times, over up to 6,290 slots a relay listed each time. Ours was 18% to 45% of
+theirs at the median, and 4.5% to 31% summed. Here are nine of them, the largest and the latest:
 
-- From Google Cloud over a day, the rounds going on into the slot (02:14 UTC on the 27th to 02:51 on
-  the 28th; 6,290 slots a relay listed of the 7,276 bid in, `builder/tools/gapday.py`): ours 45% of
-  theirs at the median and 13% summed. The taken blocks paid 0.0065 ETH at the median and 166 ETH in
-  all, ours 0.0028 and 21. In one slot ours was worth more, 0.00555 ETH against 0.00549, and the
-  proposer took the other, through a relay this builder does not post to. With 0.005 ETH added ours
-  would have been above the taken block in 66% of the slots, and with 0.01 ETH in 82%; that is
-  reckoned, and no bid was made with anything added.
-
-- From Google Cloud on the image that runs now (its first hour, from 23:53 UTC on 2026-11-26; 255
-  slots a relay listed): ours 41% of theirs at the median and 30% summed; 90% at best, never more.
-  The taken blocks of that hour paid 0.004 ETH at the median, which is little; one hour does not
-  say that three rounds a second earn more than one did.
-- The same image with the rounds going on into the slot (02:14 to 03:14 UTC on the 27th, 250 slots a relay
-  listed): 32% at the median and 10% summed; 80% at best. At the median the taken blocks paid twice
-  what they had two hours before and ours 1.4 times; summed, theirs 7.0 ETH where 1.5 and ours
-  0.72 where 0.45, a few slots making most of theirs.
+- From Google Cloud over a day, with the rounds continuing into the slot (02:14 UTC on the 27th to
+  02:51 on the 28th; 6,290 slots a relay listed of the 7,276 bid in, `builder/tools/gapday.py`): ours
+  was 45% of theirs at the median and 13% summed. The taken blocks paid 0.0065 ETH at the median and
+  166 ETH in all, and ours 0.0028 and 21. In one slot ours was worth more, 0.00555 ETH against
+  0.00549, and the proposer took the other block, through a relay this builder does not post to. With
+  0.005 ETH added, ours would have been above the taken block in 66% of the slots, and with 0.01 ETH
+  in 82%. That is calculated. No bid was made with anything added.
+- From Google Cloud on the image that is running now (its first hour, from 23:53 UTC on 2026-11-26;
+  255 slots a relay listed): ours was 41% of theirs at the median and 30% summed, 90% at best and
+  never more. The taken blocks of that hour paid 0.004 ETH at the median, which is little. One hour
+  does not show that three rounds a second earn more than one did.
+- The same image with the rounds continuing into the slot (02:14 to 03:14 UTC on the 27th, 250 slots a
+  relay listed): 32% at the median and 10% summed, 80% at best. At the median the taken blocks paid
+  twice what they had two hours before and ours 1.4 times. Summed, theirs came to 7.0 ETH where it had
+  been 1.5, and ours to 0.72 where it had been 0.45. A few slots made up most of theirs.
 - From Google Cloud at the real relays (the hour from 04:28 UTC on 2026-11-25, 267 slots for which a
-  relay listed what the proposer was paid): ours 34% of theirs at the median and 31% summed; 80% at
-  best, never more.
-- From Google Cloud again, on the image of 17:12 on the 25th (23:12 UTC on 2026-11-25 to 01:46 on the 26th, 651
-  slots a relay listed): 32% at the median and 11% summed; 85% at best, never more.
-- On one machine against the test relay (2026-11-22 and 23, three runs of 1,000 slots): 29%, 27% and 29%
-  at the median; 19% and 17% summed in the first two, and the third was not summed.
-- On one machine at the real relays (2026-11-24, 253 slots): 18% at the median and 4.5% summed, in an
-  hour when the taken blocks were worth twice what they had been the night before.
+  relay listed what the proposer was paid): ours was 34% of theirs at the median and 31% summed, 80%
+  at best and never more.
+- From Google Cloud again, on the image of 17:12 on the 25th (23:12 UTC on 2026-11-25 to 01:46 on the
+  26th, 651 slots a relay listed): 32% at the median and 11% summed, 85% at best and never more.
+- On our own machine against the test relay (2026-11-22 and 23, three runs of 1,000 slots): 29%, 27%
+  and 29% at the median, and 19% and 17% summed in the first two. The third was not summed.
+- On our own machine at the real relays (2026-11-24, 253 slots): 18% at the median and 4.5% summed, in
+  an hour when the taken blocks were worth twice what they had been the night before.
 
-**When the bids are made.** A relay's public list says when it received each bid. For 150 slots in a
-row (01:00 to 01:30 UTC on 2026-11-27, one half hour) 130 had a block taken through a relay, and 88
-of those a time for the bid that was taken (56 from Titan's list, 25 from Ultrasound's, six from
-Aestus', one from Flashbots'): none had reached its relay before the slot began, three had by
-0.85 s after it, and the median was 1.07 s after. That is when the relay had the bid; the proposer
-asked some time after, and when is not listed. Until 02:14 that day the answer to our last bid was
-due 0.7 s before the slot and came 0.8 s before it at the median, and a relay has a bid about 0.2 s
-before its answer is back: so the bid was there a second before the slot, and every comparison
-above but the one from 02:14 is of a block made about two seconds sooner than the one it is
-measured against. Since then the last of ours that Flashbots' relay lists reached it 0.37 s after
-the slot began, at the median of 57 slots looked up. What that is worth is measured inside each
-slot, where the hour's prices cancel: over 283 slots of the first hour after 02:14, the slot's last
-block paid 11% more, summed, than the last one that would have been sent under the old rule (8.8%
-at the median; the two blocks were 1.5 s apart), and over 7,234 slots of the whole day from 02:14
-12% more (9.9% at the median, a quarter of the slots under 4.8% and a quarter over 17.7%). So
-going that much later is worth about a tenth. Looked up again in 86 slots of three hours of that
-day (from 05:14, 13:13 and 22:52): the last of ours that Flashbots' or Ultrasound's relay lists
-reached it 0.40 s after the slot began at the median, and the 45 taken bids with a time reached
-their relays 1.02 s after it, four of them by 0.85 s and none before the slot.
-That still ended half a second or more before most of the taken bids were in. Since 02:58 UTC on
-the 28th the rounds go on 0.3 s longer. Over the ten hours that followed (a bid in 2,949 of 2,996
-slots) the answer to a slot's last bid came 0.84 s after the slot began at the median, and by the
-same count the last block paid 15.3% more, summed (11.8% at the median), where the same ten hours
-of the day before gave 12.0% and 9.9%: about three points of the bid for 0.3 s. It bid in the same
-share of slots and every block sent was judged valid. What it cost: in 26 slots a relay refused
-the last block as coming after the slot was over, against three such refusals in the same hours
-the day before; 22 of the 26 were rounds whose answers came 1.15 s or more after the slot began,
-and the bids before them in those slots stood. In 40 slots looked up, the last of ours a relay
-lists reached it 0.63 s after the slot began and the 21 taken bids with a time 1.31 s after: ours
-still end before most of the taken bids are in. Later than that has not been tried.
+**When the bids are made.** A relay's public list says when it received each bid.
 
-The summed figure is the truer one: the slots that pay are far above the median, and in those ours is
-furthest behind. Of what the taken blocks held that was public a second before the slot, ours held 84%
-to 91% by fees summed over a run, and 89% to 94% at the median (four runs on one machine), and from
-Google Cloud 86% summed and 90% at the median (600 slots from 23:50 UTC on 2026-11-25, the last block
-ready 0.78 s before the slot; of what was public three seconds before, 95% and 99%). Public means in
-the pool of the one node that feeds it. So most of
-what it lacks was not public as that node saw it, and some of it was public and not taken. In those
-600 slots the fees public by the slot's start that ours lacked came to 0.31 ETH: seven parts in ten of
-it became public in the last two seconds, after the slot's last round had begun (a median 2.0 s
-before the slot), and the rest was public earlier and left out. Of what was public half a second or
-more before the last round began (0.06 ETH), a third carried blobs, a third was in slots whose last
-round came to nothing (below, under what is not done), and a third was left out by the limits on a
-round's time and size. Against that, the taken blocks of
-those hours paid their proposers 13 ETH. That count stops at the slot's start, which the paragraph
-above shows is a second before the taken bids were in, and what became public in that second is not
-in it. With that said: of what the taken blocks paid, little was in this one node's pool for a
-builder of this kind to take, sooner or later.
+- *When the winning bids arrive.* We looked at 150 slots in a row (01:00 to 01:30 UTC on 2026-11-27,
+  one half hour). 130 had a block taken through a relay, and 88 of those had a time for the bid that
+  was taken (56 from Titan's list, 25 from Ultrasound's, six from Aestus', one from Flashbots'). None
+  had reached its relay before the slot began, three had by 0.85 s after it, and the median was 1.07 s
+  after. That is when the relay had the bid. The proposer asked some time after, and that time is not
+  listed.
+- *Where ours were before 02:14 on the 27th.* The answer to our last bid was due 0.7 s before the slot
+  and came 0.8 s before it at the median. A relay has a bid about 0.2 s before its answer is back, so
+  the bid was there a second before the slot. That means every comparison above except the one from
+  02:14 is of a block made about two seconds sooner than the one it is measured against.
+- *Where they were after.* Since then the last of ours that Flashbots' relay lists reached it 0.37 s
+  after the slot began, at the median of 57 slots we looked up.
+- *What going later is worth.* We measure that inside each slot, where the hour's prices cancel out.
+  Over 283 slots of the first hour after 02:14, the slot's last block paid 11% more, summed, than the
+  last one that would have been sent under the old rule (8.8% at the median; the two blocks were 1.5 s
+  apart). Over 7,234 slots of the whole day from 02:14 it paid 12% more (9.9% at the median, with a
+  quarter of the slots under 4.8% and a quarter over 17.7%). So going that much later is worth about a
+  tenth.
+- *Looked up again that day.* In 86 slots from three hours of that day (from 05:14, 13:13 and 22:52),
+  the last of ours that Flashbots' or Ultrasound's relay lists reached it 0.40 s after the slot began
+  at the median. The 45 taken bids with a time reached their relays 1.02 s after it, four of them by
+  0.85 s and none before the slot. So ours still ended half a second or more before most of the taken
+  bids were in.
+- *0.3 s later still.* Since 02:58 UTC on the 28th the rounds continue 0.3 s longer. Over the ten hours
+  that followed (a bid in 2,949 of 2,996 slots) the answer to a slot's last bid came 0.84 s after the
+  slot began at the median. By the same count the last block paid 15.3% more, summed (11.8% at the
+  median), where the same ten hours of the day before gave 12.0% and 9.9%. That is about three points
+  of the bid for 0.3 s. It bid in the same share of slots and every block sent was judged valid.
+- *What that cost.* In 26 slots a relay refused the last block for arriving after the slot was over,
+  against three such refusals in the same hours the day before. 22 of the 26 were rounds whose answers
+  came 1.15 s or more after the slot began. The bids before them in those slots stood.
+- *Where that leaves ours.* In 40 slots we looked up, the last of ours that a relay lists reached it
+  0.63 s after the slot began, and the 21 taken bids with a time reached theirs 1.31 s after. Ours
+  still end before most of the taken bids are in. We have not tried going later than that.
 
-**How fast the parts are**, on the image that runs now. By the guest's own count, on the machine it
-was developed on, a block that goes on from the one before takes it 34 ms and one built from nothing
-84 ms (the same 74 requests; the images of 19:15 and 15:19 on the 26th took 108 and 240 ms over them,
-and the images of the 25th about a third of a second over requests of their day). From the feeder on
-Google Cloud, in the first hour: a round 0.34 s at the median, of which asking the guest is
-0.21 s (the request crossing the internet, 56 kB at the median, 0.1 MB in a slot's last round and
-0.3 MB in its first; the build; the posts to the relays with their answers) and the rest the
-feeder's finding and tracing of transactions and fetching of their proofs. A post to four relays takes 0.07 s on
-connections the guest keeps open; reth imports a block in 0.04 s.
+**What it is missing.** The summed figure is the more honest one. The slots that pay well are far above
+the median, and those are where ours falls furthest behind.
+
+We looked at what the taken blocks held that was public one second before the slot. "Public" means in
+the mempool of the one node that feeds the builder. Ours held 84% to 91% of it by fees summed over a
+run, and 89% to 94% at the median (four runs on our own machine). From Google Cloud it held 86% summed
+and 90% at the median (600 slots from 23:50 UTC on 2026-11-25, with the last block ready 0.78 s before
+the slot; of what was public three seconds before, 95% and 99%). So most of what it lacks was not
+public as that node saw it, and some of it was public and not taken.
+
+In those 600 slots, the fees that were public by the slot's start and that ours lacked came to
+0.31 ETH. Seven tenths of it became public in the last two seconds, after the slot's last round had
+begun (a median 2.0 s before the slot). The rest was public earlier and was left out. Of what was
+public half a second or more before the last round began (0.06 ETH), a third carried blobs, a third
+was in slots whose last round came to nothing (below, under "What is not done"), and a third was left
+out by the limits on a round's time and size.
+
+Against that, the taken blocks of those hours paid their proposers 13 ETH. That count stops at the
+slot's start, which the previous part shows is a second before the taken bids were in, and what became
+public in that second is not in it. With that caveat: of what the taken blocks paid, little was in this
+one node's mempool for a builder of this kind to take, sooner or later.
+
+**How fast the parts are**, on the image that is running now.
+
+- By the guest's own count, on the machine it was developed on, a block that continues from the one
+  before takes it 34 ms and one built from scratch 84 ms. (These are the same 74 requests. The images
+  of 19:15 and 15:19 on the 26th took 108 and 240 ms over them, and the images of the 25th about a
+  third of a second over requests of their day.)
+- From the feeder on Google Cloud, in the first hour, a round took 0.34 s at the median. Asking the
+  guest is 0.21 s of that: the request crossing the internet (56 kB at the median, 0.1 MB in a slot's
+  last round and 0.3 MB in its first), the build, and the posts to the relays with their answers. The
+  rest is the feeder finding and tracing transactions and fetching their proofs.
+- A post to four relays takes 0.07 s on connections the guest keeps open. reth imports a block in
+  0.04 s.
 
 ## Check it yourself
 

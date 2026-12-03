@@ -801,55 +801,57 @@ Where this is weaker than it looks:
 
 ## Reproduce it
 
-What it takes: Linux on x86-64 (`scripts/build-efi` builds nowhere else) and Lean through
-[elan](https://github.com/leanprover/elan), which fetches the release `lean-toolchain` names, with the C
-compiler and linker used. For the check of a quote besides: `node`, `openssl`, `dosfstools`, `mtools`
-and `gdisk`, and a network that reaches Intel and Google.
+You need Linux on x86-64 (`scripts/build-efi` builds nowhere else) and Lean installed through
+[elan](https://github.com/leanprover/elan). elan fetches the release named in `lean-toolchain`, along
+with the C compiler and linker that are used. To check a quote you also need `node`, `openssl`,
+`dosfstools`, `mtools` and `gdisk`, and a network that can reach Intel and Google.
 
-The image:
+**Build the image:**
 
     git clone https://github.com/posix4e/cluck && cd cluck/evm
-    # fetch mathlib's ready-made modules first: the command is in evm/README.md
+    # fetch mathlib's prebuilt modules first: the command is in evm/README.md
     lake build
     scripts/build-efi tdx                 # .lake/build/efi/tdx/evm-os/BOOTX64.EFI
 
-The very file that is running, and the check of step 3 above. The record names a commit older than
-the one it is written in, so the image is built in a second checkout and checked from the first, which
-is what `image.yml` does:
+**Build the exact file that is running, and run the check in step 3 above.** The record names a commit
+older than the one it is written in. So the image is built in a second checkout and checked from the
+first, which is what `image.yml` does:
 
     cd cluck                                         # the newest commit: the record, the quote, the script
     git worktree add ../cluck-running COMMIT         # COMMIT as docs/live/builder.txt names it
     (cd ../cluck-running/evm && lake build && scripts/build-efi tdx)        # mathlib's modules first, as above
     scripts/gce-check ../cluck-running/evm/.lake/build/efi/tdx/evm-os/BOOTX64.EFI docs/live/builder.quote KEY CHALLENGE
 
-with the key and the challenge as `docs/live/builder.txt` gives them in a command of its own.
+`docs/live/builder.txt` gives the key and the challenge, in a ready-made command.
 
-On a machine with TDX, a QEMU that starts trust domains and a TDVF built from source (`TDX.md`;
-`SILO_TDVF` names the firmware file, and `SILO_TDX_QGS` the socket of the machine's quoting service,
-without which no quote is made):
+**Run it on your own TDX machine.** You need a QEMU that can start TDX VMs and a TDVF built from source
+(see `TDX.md`). `SILO_TDVF` names the firmware file, and `SILO_TDX_QGS` names the socket of the
+machine's quoting service, without which no quote is made:
 
     scripts/run-fixtures tdx --key        # starts it, asks, checks the answers
 
-On Google Cloud, `SILO_GCE_BUCKET=BUCKET ../scripts/gce-try NAME BOOTX64.EFI` starts the same file on a
-TDX machine, which costs money until it is deleted; it wants `gcloud`, signed in, and a storage bucket
-for the disk. The guest takes the address 10.0.2.15 with its gateway at 10.0.2.1, so it needs a subnet of
-10.0.2.0/24, a public address, and a firewall rule that lets the feeder reach TCP 5005; the script's
-heading says how each is given. A project's `default` network there also lets anyone reach every machine
-by ICMP and on TCP 22 and 3389, which a second rule has to close (`THREAT_MODEL.md` says what was open
-here, and until when). Given a network tag in `SILO_GCE_TAGS` and the feeder's address as a range in
-`SILO_GCE_FROM` (203.0.113.7/32), the script makes both rules (`../scripts/gce-wall`) and lists every
-rule that can still let something reach the machine.
+**Run it on Google Cloud.** `SILO_GCE_BUCKET=BUCKET ../scripts/gce-try NAME BOOTX64.EFI` starts the same
+file on a TDX machine. That costs money until the machine is deleted. It needs `gcloud`, signed in, and
+a storage bucket for the disk.
 
-To feed it you need a synced reth with the `txpool`, `flashbots` and `debug` APIs and the patch in
-`evm/builder/reth-state-witness.patch` (made for reth 2.11.0; its heading says how to build), and a
-beacon node. The feed looks for them at `SHADOW_RPC` and `SHADOW_BEACON`, by default
+The guest takes the address 10.0.2.15 with its gateway at 10.0.2.1. So it needs a subnet of
+10.0.2.0/24, a public address, and a firewall rule that lets the feeder reach TCP 5005. The comment at
+the top of the script says how to supply each. A project's `default` network there also lets anyone
+reach every machine by ICMP and on TCP 22 and 3389, and a second rule has to close that
+(`THREAT_MODEL.md` says what was open here, and until when). Given a network tag in `SILO_GCE_TAGS` and
+the feeder's address as a range in `SILO_GCE_FROM` (203.0.113.7/32), the script creates both rules
+(`../scripts/gce-wall`) and lists every rule that can still let something reach the machine.
+
+**Feed it.** You need a synced reth with the `txpool`, `flashbots` and `debug` APIs and the patch in
+`evm/builder/reth-state-witness.patch` (made for reth 2.11.0; the comment at its top says how to build),
+and a beacon node. The feed looks for them at `SHADOW_RPC` and `SHADOW_BEACON`, which default to
 `http://127.0.0.1:8545` and `http://127.0.0.1:5052`:
 
     builder/feed ADDRESS DIR --hold       # ADDRESS is the guest's, HOST[:PORT]. It builds every slot
                                           # and posts nothing; without --hold it bids
 
-The scripts named in this report are at the newest commit; an older one, such as the commit a record
-names, may not have them all.
+The scripts named in this report are in the newest commit. An older commit, such as the one a record
+names, may not have all of them.
 
 ## The record, image by image
 

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cluck: a Lean unikernel for TEEs, and the apps on it</title>
-<meta name="description" content="An operating system written in Lean that boots in an AWS Nitro Enclave or an Intel TDX trust domain with no Linux under it. An app on it is a Lean program linked into one small image; an Ethereum block builder is the largest so far.">
+<meta name="description" content="An operating system written in Lean that boots in an AWS Nitro Enclave or an Intel TDX virtual machine with no Linux under it. An app is a Lean program linked into one small image. The largest so far is an Ethereum block builder.">
 <meta property="og:title" content="cluck: a Lean unikernel for TEEs, and the apps on it">
-<meta property="og:description" content="Lean all the way down in Nitro Enclaves and Intel TDX: no Linux, no libc, its own IP stack, answers bound to an attestation a browser can check. Put a Lean program of your own on it; an Ethereum block builder is the largest example.">
+<meta property="og:description" content="Lean all the way down in Nitro Enclaves and Intel TDX. No Linux, no libc, its own IP stack, and answers tied to an attestation you can check in a browser. Write your own Lean app for it. The largest example is an Ethereum block builder.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -102,82 +102,85 @@
   </div>
 
   <h1>Lean all the way down, inside a TEE.</h1>
-  <p class="lede">cluck is an operating system written in <strong>Lean 4</strong> that boots in an AWS Nitro
-    Enclave or an Intel TDX trust domain with <strong>no Linux and no C library under it</strong>. An app on
-    it is a Lean program, linked with the OS into one small image. Everything that reads a byte from outside
-    the machine is Lean, and what the machine answers comes back with an attestation that names that image.
-    The smallest app here is sixty lines; the largest is an Ethereum block builder.</p>
+  <p class="lede">cluck is an operating system written in <strong>Lean 4</strong>. It boots in an AWS Nitro
+    Enclave or an Intel TDX virtual machine with <strong>no Linux and no C library under it</strong>. An app
+    is a Lean program, linked with the OS into one small image. All the code that reads bytes from outside
+    the machine is Lean, and the machine's answers come with an attestation that identifies that image.
+    The smallest app here is sixty lines. The largest is an Ethereum block builder.</p>
   <div class="actions">
     <a class="button main" href="#app">Put an app on it</a>
     <a class="button" href="#examples">See the examples</a>
+    <a class="button" href="report.html">The block builder report</a>
     <a class="button" href="https://github.com/posix4e/cluck">Source on GitHub</a>
     <a class="button" href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">Threat model</a>
   </div>
 
   <div class="facts">
-    <div class="fact"><b>2 TEEs</b><span>AWS Nitro Enclaves and Intel TDX, on hardware of our own and on Google Cloud</span></div>
-    <div class="fact"><b>108 functions</b><span>is the whole runtime compiled Lean was measured to need</span></div>
-    <div class="fact"><b>Same bytes</b><span>the image builds twice to the same hash, from a clean clone too</span></div>
+    <div class="fact"><b>2 TEEs</b><span>AWS Nitro Enclaves and Intel TDX, on our own hardware and on Google Cloud</span></div>
+    <div class="fact"><b>108 functions</b><span>is all the runtime that compiled Lean needs, by measurement</span></div>
+    <div class="fact"><b>Same bytes</b><span>the image builds to the same hash every time, from a clean clone too</span></div>
     <div class="fact"><b>~4 seconds</b><span>from starting QEMU to a TDX guest answering on TCP</span></div>
   </div>
 
   <section id="guest">
     <div class="eyebrow">The OS</div>
-    <h2>What is in the machine, and what language it is in</h2>
-    <p class="wide">The usual confidential VM is a Linux distribution with your program somewhere on top, and
-      its attestation measures all of it. Here the measured image is small enough to read: an app, the
-      drivers and network stack it needs, and a Lean runtime cut down to what compiled Lean actually calls.
-      C and assembly exist only underneath, and never interpret bytes that came from outside.</p>
+    <h2>What is in the machine, and in what language</h2>
+    <p class="wide">A confidential VM is usually a Linux distribution with your program somewhere on top,
+      and its attestation measures all of it. Here the measured image is small enough to read. It holds an
+      app, the drivers and network stack the app needs, and a Lean runtime cut down to what compiled Lean
+      actually calls. C and assembly sit only underneath, and never parse bytes that came from outside.</p>
     <div class="stack">
       <div class="layer"><div><b>App</b><span class="lang">Lean</span></div>
         <span>Yours. The demo answers <code>ping</code>, <code>random</code>, <code>selftest</code> and an
-          attestation over a nonce; the <a href="#examples">examples</a> below go up to a block builder.</span></div>
+          attestation over a nonce. The <a href="#examples">examples</a> below go up to a block builder.</span></div>
       <div class="layer"><div><b>Network, TDX</b><span class="lang">Lean</span></div>
         <span>Ethernet, ARP and neighbour discovery, IPv4, IPv6, fragments, routes, TCP, UDP and a DNS
-          resolver, over a virtio card or Google's.</span></div>
+          resolver, over a virtio network card or Google's.</span></div>
       <div class="layer"><div><b>Drivers, Nitro</b><span class="lang">Lean</span></div>
-        <span>virtio-mmio, vsock, the attestation device, serial, the server loop.</span></div>
-      <div class="layer"><div><b>Runtime</b><span class="lang">Lean, and Lean printed as C</span></div>
+        <span>virtio-mmio, vsock, the attestation device, serial and the server loop.</span></div>
+      <div class="layer"><div><b>Runtime</b><span class="lang">Lean, and C generated from Lean</span></div>
         <span>Big-number arithmetic with machine-checked proofs, UTF-8, the allocator, reference counting,
-          arrays, strings, hashing. Held to Lean's own runtime by differential tests, under sanitizers and
-          bare under QEMU.</span></div>
-      <div class="layer c"><div><b>Underneath</b><span class="lang">C and assembly, by hand</span></div>
-        <span>Closures, start-up and stopping; the boot stub and page tables on Nitro; the firmware calls and
-          the TDX report call on TDX.</span></div>
+          arrays, strings and hashing. Differential tests compare it with Lean's own runtime, under
+          sanitizers and as a bare image under QEMU.</span></div>
+      <div class="layer c"><div><b>Underneath</b><span class="lang">Hand-written C and assembly</span></div>
+        <span>Closures, start-up and shutdown. On Nitro, the boot stub and page tables. On TDX, the
+          firmware calls and the TDX report call.</span></div>
     </div>
     <div class="cards four">
-      <div class="card"><span class="when">2026-11-15 · AWS Nitro</span><h3>A real enclave, verified off-host</h3>
-        <p>The image CI built ran in a Nitro Enclave, not in debug mode. Its attestation document verified on
-          another machine against the AWS root, with the measurements CI reproduced from source.</p></div>
+      <div class="card"><span class="when">2026-11-15 · AWS Nitro</span><h3>A real enclave, verified from another machine</h3>
+        <p>The image that CI built ran in a Nitro Enclave with debug mode off. Its attestation document
+          verified on another machine against the AWS root, with the measurements CI reproduced from
+          source.</p></div>
       <div class="card"><span class="when">2026-11-18 · Intel TDX</span><h3>An EFI program on its own IP stack</h3>
-        <p>Booted on Intel hardware under KVM. Concurrent TCP streams, IPv6, fragmented UDP and DNS were
-          exercised against it, and the host's quoting service turned its report into a quote that Intel's
+        <p>It booted on Intel hardware under KVM. We tested it with concurrent TCP streams, IPv6,
+          fragmented UDP and DNS. The host's quoting service turned its report into a quote that Intel's
           DCAP library accepted.</p></div>
-      <div class="card"><span class="when">2026-11-24 · Google Cloud</span><h3>A trust domain on Compute Engine</h3>
-        <p>Google's firmware starts the image there and stays under it, trusted. It has no driver for the
-          machine's network card, so one was written in Lean, and a guest on it answered over the
-          Internet.</p></div>
-      <div class="card"><span class="when">No Linux means</span><h3>The guest cannot be broken the way the host can</h3>
-        <p>The enclave and the machine beside it share no kernel, no C library and no parser. One flaw is
-          not enough to take both. The threat model says where that holds and where it does not.</p></div>
+      <div class="card"><span class="when">2026-11-24 · Google Cloud</span><h3>A TDX VM on Compute Engine</h3>
+        <p>Google's firmware starts the image there and stays under it, so it is trusted. There was no
+          driver for that machine's network card, so we wrote one in Lean, and a guest using it answered
+          over the Internet.</p></div>
+      <div class="card"><span class="when">No Linux means</span><h3>The guest and the host don't share bugs</h3>
+        <p>The enclave and the machine next to it share no kernel, no C library and no parser, so a
+          single flaw is not enough to break both. The threat model says where that holds and where it
+          doesn't.</p></div>
     </div>
   </section>
 
   <section id="app">
     <div class="eyebrow">An app on it</div>
     <h2>An app is a Lean program, and the image is the app</h2>
-    <p class="wide">An app is a Lake package of its own that takes the OS as a dependency, pinned to a
-      commit, and has a <code>main</code>. The OS's scripts link it with the runtime and the drivers into
-      one file: a kernel image for a Nitro Enclave, an EFI application for a trust domain, a disk for
-      Compute Engine. Nothing is installed into a running machine and there is no second program in it,
-      so the attestation measures one file, and that file is the app.</p>
-    <p class="wide">The OS brings the machine up, listens, and hands each connection's bytes to the app.
-      What the app writes is a <code>Service</code>: what it keeps while the machine runs, what it keeps
+    <p class="wide">An app is its own Lake package. It depends on the OS, pinned to a commit, and has a
+      <code>main</code>. The OS's scripts link it with the runtime and the drivers into one file: a kernel
+      image for a Nitro Enclave, an EFI application for a TDX VM, or a disk for Compute Engine. Nothing
+      gets installed into a running machine and no second program runs in it. So the attestation measures
+      one file, and that file is the app.</p>
+    <p class="wide">The OS brings the machine up, listens, and passes each connection's bytes to the app.
+      The app is a <code>Service</code>: the state it keeps while the machine runs, the state it keeps
       for one connection, and the bytes it answers with. It never sees a frame, a segment or an address.
-      This is the service and the <code>main</code> of the smallest app here,
-      <a href="https://github.com/posix4e/cluck/tree/main/examples/hello"><code>examples/hello</code></a>,
-      which greets whoever sends it a name, counts them, and answers a line <code>attest</code> with
-      evidence of which program is counting:</p>
+      Below is the service and the <code>main</code> of the smallest app here,
+      <a href="https://github.com/posix4e/cluck/tree/main/examples/hello"><code>examples/hello</code></a>.
+      It greets whoever sends it a name, counts them, and answers the line <code>attest</code> with
+      evidence of which program is doing the counting:</p>
 <pre>/-- The service. The bytes of a name go back as they came: nothing here takes them for text. -/
 def hello : Service (Nat × Witness) ByteArray where
   fresh := .empty
@@ -197,39 +200,39 @@ def hello : Service (Nat × Witness) ByteArray where
     return ((greeted, witness), some rest, reply)
 
 def main : IO UInt32 := Net.serve 5005 hello (0, {})</pre>
-    <p class="wide" style="margin-top:14px"><code>Net.serve</code> is for a trust domain, over TCP;
-      <code>Kernel.run</code> takes the same <code>Service</code> in a Nitro Enclave, over vsock. The
-      image of this app is about 700 KB, and the same file serves under QEMU and on Google Cloud.</p>
+    <p class="wide" style="margin-top:14px"><code>Net.serve</code> is for a TDX VM, over TCP.
+      <code>Kernel.run</code> takes the same <code>Service</code> in a Nitro Enclave, over vsock. This
+      app's image is about 700 KB, and the same file runs under QEMU and on Google Cloud.</p>
     <div class="two" style="margin-top:22px">
       <div>
         <h3>What the OS gives an app</h3>
         <ul class="plain">
-          <li>The runtime compiled Lean stands on. What is proved about it and what is only tested is
-            written down.</li>
+          <li>The runtime that compiled Lean needs. We have written down which parts of it are proved
+            and which are only tested.</li>
           <li>In a Nitro Enclave: connections from the parent over vsock, the attestation document, and
             random bytes from the Secure Module.</li>
-          <li>In a trust domain: whole Ethernet frames, and above them IPv4, IPv6, TCP, UDP and a DNS
-            resolver (<code>Kernel/Net/</code>), drivers for a virtio card and for Google's, the TDX
-            report, and a quote of it asked of the host (<code>Kernel/Evidence.lean</code>).</li>
-          <li><code>Secret.equal</code> and <code>Secret.select</code>, for comparing and choosing in time
-            no secret decides.</li>
-          <li>A build that comes out the same bytes twice, and tools that work out from the file alone
-            what its attestation will say: <code>scripts/build-eif</code> for an enclave's measurements,
+          <li>In a TDX VM: whole Ethernet frames, with IPv4, IPv6, TCP, UDP and a DNS resolver on top
+            (<code>Kernel/Net/</code>), drivers for a virtio card and for Google's, the TDX report, and a
+            quote of it requested from the host (<code>Kernel/Evidence.lean</code>).</li>
+          <li><code>Secret.equal</code> and <code>Secret.select</code>, for comparing and choosing in
+            time that does not depend on the secret.</li>
+          <li>A reproducible build, and tools that work out from the file alone what its attestation will
+            say: <code>scripts/build-eif</code> for an enclave's measurements,
             <code>scripts/gce-measure</code> for RTMR1 on Compute Engine.</li>
         </ul>
       </div>
       <div>
-        <h3>What it does not, today</h3>
+        <h3>What it doesn't give you yet</h3>
         <ul class="plain">
-          <li>No files, no processes and no threads. An app is one loop on one processor.</li>
-          <li>Nothing but Lean. C is not linked in beside an app; that is the point.</li>
-          <li>An address of its choosing. The machine's is fixed at 10.0.2.15, and nothing asks the
+          <li>Files, processes or threads. An app is one loop on one processor.</li>
+          <li>Anything but Lean. You can't link C in next to an app. That is the point.</li>
+          <li>A choice of address. The machine's address is fixed at 10.0.2.15, and it does not ask the
             network for one.</li>
-          <li>The runtime holds what was measured as needed and no more. An app that needs more brings
-            it, as the builder does; <code>evm/scripts/build-efi</code> shows what that took.</li>
-          <li>A TLS 1.3 client in Lean exists, in the builder's package (<code>evm/Tls/</code>), not in
-            the OS.</li>
-          <li>Nobody outside the project has reviewed any of it.</li>
+          <li>A bigger runtime. It has only what we measured as needed. An app that needs more brings its
+            own, as the builder does. <code>evm/scripts/build-efi</code> shows what that took.</li>
+          <li>TLS. There is a TLS 1.3 client in Lean, but it lives in the builder's package
+            (<code>evm/Tls/</code>), not in the OS.</li>
+          <li>Outside review. Nobody outside the project has reviewed any of it.</li>
         </ul>
       </div>
     </div>
@@ -237,101 +240,103 @@ def main : IO UInt32 := Net.serve 5005 hello (0, {})</pre>
 
   <section id="examples">
     <div class="eyebrow">Examples</div>
-    <h2>Four apps on it, small to large</h2>
-    <p class="wide">Each is a <code>main</code> over the same OS. They are here to be copied.</p>
+    <h2>Four apps, small to large</h2>
+    <p class="wide">Each is a <code>main</code> on the same OS. They are there to be copied.</p>
     <div class="cards">
       <div class="card"><span class="when">examples/hello · 60 lines · start here</span>
         <h3>Hello</h3>
-        <p>A package of its own beside the OS, as yours would be: one file of Lean, a package file and a
-          test that boots the image and greets it. Send it a name and it answers: under an emulator
-          anywhere, in a trust domain of your own, or as one on Google Cloud, where it was greeted over
-          the Internet on 30 November 2026. Asked there for evidence, it gave a quote that checked
-          against the image's file: Intel's signatures, the platform's standing, the measurement of
-          this app, and Google's signature on the firmware.</p>
+        <p>It is its own package next to the OS, as yours would be: one Lean file, a package file, and a
+          test that boots the image and greets it. Send it a name and it answers. It runs under an
+          emulator anywhere, in your own TDX VM, or on Google Cloud, where it was greeted over the
+          Internet on 30 November 2026. When asked for evidence there, it returned a quote that checked
+          out against the image file: Intel's signatures, the platform's status, the measurement of this
+          app, and Google's signature on the firmware.</p>
         <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/examples/hello/Main.lean">Main.lean</a>
           <a href="https://github.com/posix4e/cluck/blob/main/examples/hello/README.md">how to build and copy it</a></p></div>
       <div class="card"><span class="when">Demo/ · both TEEs</span>
         <h3>The demo</h3>
-        <p>A framed request, a framed answer: <code>ping</code>, <code>random</code>, <code>selftest</code>
-          and an attestation over a nonce of the asker's. It is what ran in the real enclave and in the
-          first trust domain.</p>
+        <p>A framed request and a framed answer: <code>ping</code>, <code>random</code>,
+          <code>selftest</code> and an attestation over a nonce the caller picks. This is what ran in the
+          real enclave and in the first TDX VM.</p>
         <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/OsMain.lean">OsMain.lean</a>
           <a href="https://github.com/posix4e/cluck/blob/main/TdxMain.lean">TdxMain.lean</a>
           <a href="https://github.com/posix4e/cluck/blob/main/README.md#the-demo-protocol">its protocol</a></p></div>
       <div class="card"><span class="when">FlatGce.lean · 99 lines · Google Cloud</span>
         <h3>A web server on Google's network card</h3>
-        <p>A trial TCP written for speed, on the driver for Google's card, as a trust domain on Compute
-          Engine. Asked over the Internet it sent a megabyte in 0.22 to 0.30 seconds, and 4,000 requests
-          on 16 open connections all came back whole. It serves nothing anyone depends on.</p>
+        <p>An experimental TCP written for speed, on the driver for Google's card, in a TDX VM on Compute
+          Engine. Over the Internet it sent a megabyte in 0.22 to 0.30 seconds, and 4,000 requests on 16
+          open connections all came back complete. Nothing depends on it.</p>
         <p class="links"><a href="https://github.com/posix4e/cluck/blob/main/FlatGce.lean">FlatGce.lean</a>
           <a href="https://github.com/posix4e/cluck/blob/main/TODO.md#on-google-clouds-trust-domains">the record</a></p></div>
       <div class="card big" id="evm"><span id="builder"></span><span class="when">evm/ · a package of its own · running now</span>
         <h3>An Ethereum block builder</h3>
-        <p>The largest by far, and the reason the rest was pushed this hard. It checks Ethereum blocks and
-          builds them inside a trust domain, signs its bids with a key that never leaves the guest, and
-          sends them to relays itself over TLS written in Lean. Since 26 November 2026 it bids from a
-          trust domain on Google Cloud in nearly every slot, and on 28 November a block built there, 26513991,
-          was proposed (paid for, as its page says). On 1 December another, 26532817, was proposed
-          with nothing paid for it. It is an app like the others: a package that
-          takes the OS as a dependency, and the OS does not depend on it.</p>
-        <p class="links"><a href="builder.html">The builder, explained</a>
+        <p>By far the largest, and the reason the rest was pushed this hard. It checks Ethereum blocks
+          and builds them inside a TDX VM, signs its bids with a key that never leaves the guest, and
+          sends them to relays itself over TLS written in Lean. It has been bidding from Google Cloud in
+          nearly every slot since 26 November 2026. Five of its blocks are on mainnet. For four of them a
+          test wallet of ours paid the proposer. For the fifth, 26532817 on 1 December, nothing was
+          paid. It is an app like the others: a package that depends on the OS, while the OS does not
+          depend on it.</p>
+        <p class="links"><a href="report.html">The report</a>
+          <a href="builder.html">The builder, explained</a>
           <a href="live.html">Check the running one in your browser</a>
           <a href="send.html">Send it a transaction only it can read</a>
-          <a href="ethereum.html">Its first days, on one machine</a>
-          <a href="report.html">The report</a></p></div>
+          <a href="ethereum.html">Its first days, on one machine</a></p></div>
     </div>
   </section>
 
   <section id="proof">
     <div class="eyebrow">Attestation</div>
     <h2>An answer tied to the machine that gave it</h2>
-    <p class="wide">A request can carry 32 bytes of the asker's choosing. The response then comes with a TDX
-      report whose <code>REPORTDATA</code> is <code>SHA-256(challenge ‖ request) ‖ SHA-256(response)</code>,
-      and the host's quoting service signs that into a quote. Whoever checks the quote learns that a trust
-      domain with those measurements gave this response to this request, after the challenge was chosen.
-      That holds for any app, since the measurements are of the one file the app is.</p>
-    <p class="wide">The repository has a page that does the checking in the browser: Intel's signatures from
-      the quote up to Intel's SGX root key, the signer of the quoting enclave, the debug attribute, and the
-      two hashes computed locally. The server it talks to is treated as the adversary it is.</p>
+    <p class="wide">A request can carry 32 bytes that the caller chooses. The response then comes with a
+      TDX report whose <code>REPORTDATA</code> is
+      <code>SHA-256(challenge ‖ request) ‖ SHA-256(response)</code>, and the host's quoting service signs
+      that into a quote. Anyone who checks the quote learns that a TDX VM with those measurements gave
+      this response to this request, after the challenge was chosen. This works for any app, because the
+      measurements cover the one file that is the app.</p>
+    <p class="wide">The repository has a page that does this check in the browser. It verifies Intel's
+      signatures from the quote up to Intel's SGX root key, the signer of the quoting enclave and the
+      debug attribute, and it computes the two hashes locally. It treats the server it talks to as an
+      adversary.</p>
     <figure>
       <picture>
         <source srcset="demo-dark.png" media="(prefers-color-scheme: dark)">
         <img src="demo-light.png" width="1728" height="2356" loading="lazy"
              alt="The demo page after a block with a false state root was sent to the TDX guest: the block is rejected, and ten checks of the TDX quote pass in the browser.">
       </picture>
-      <figcaption>The demo page of the Ethereum example, from <code>evm/demo/</code>. A chain whose last block
-        claims a state root that executing it does not give was sent to the guest. It rejected the block, and
-        the rejection itself is what the quote covers.</figcaption>
+      <figcaption>The demo page of the Ethereum example, from <code>evm/demo/</code>. We sent the guest a
+        chain whose last block claims a state root that executing it does not produce. The guest rejected
+        the block, and the quote covers that rejection.</figcaption>
     </figure>
     <div class="note"><strong>What the browser check leaves out:</strong> it does not ask Intel whether the
-      processor's firmware is current or a certificate revoked, and the measurements are compared with ones
-      recorded by whoever runs the page. Tying a measurement to a commit means rebuilding the image and
-      booting it on a TDX host of your own.</div>
+      processor's firmware is up to date or whether a certificate has been revoked, and it compares the
+      measurements with values recorded by whoever runs the page. To tie a measurement to a commit, you
+      have to rebuild the image and boot it on your own TDX host.</div>
   </section>
 
   <section id="build">
     <div class="eyebrow">Try it</div>
-    <h2>Build the guest and boot it, then one of your own</h2>
-    <p class="wide">The development image runs under QEMU's emulated processor anywhere; the TDX image needs
-      an Intel TDX host. Lean is pinned by the repository.</p>
+    <h2>Build the guest and boot it, then build your own</h2>
+    <p class="wide">The development image runs anywhere under QEMU's emulated processor. The TDX image
+      needs an Intel TDX host. The repository pins the Lean version.</p>
 <pre>git clone https://github.com/posix4e/cluck &amp;&amp; cd cluck
 lake build
 scripts/build-efi dev &amp;&amp; scripts/run-efi dev          # the OS and its demo, emulated
 export SILO_TDVF=/path/to/OVMF.fd                      # the patched firmware, see TDX.md
-scripts/build-efi tdx &amp;&amp; scripts/run-efi tdx          # in a trust domain
+scripts/build-efi tdx &amp;&amp; scripts/run-efi tdx          # in a TDX VM
 
 cd evm                                                 # the largest example, the block builder
 scripts/build-efi tdx &amp;&amp; scripts/run-fixtures tdx     # five test chains, in TDX
 demo/server.py                                         # the page in the picture above</pre>
-    <p class="wide" style="margin-top:18px">An app of your own starts as a copy of the smallest one:</p>
+    <p class="wide" style="margin-top:18px">Your own app starts as a copy of the smallest one:</p>
 <pre>cd examples/hello
 ../../scripts/build-efi dev hello &amp;&amp; ../../scripts/run-efi dev hello    # the machine, emulated
 echo world | nc -N 127.0.0.1 5005                                        # from a second terminal
-./test                                                                   # or let its test do the talking</pre>
+./test                                                                   # or run its test instead</pre>
     <p class="wide" style="margin-top:14px">Its
       <a href="https://github.com/posix4e/cluck/blob/main/examples/hello/README.md">README</a> says how to
-      move it out of the repository, how to start it on Google Cloud, and what it leaves out. For a Nitro Enclave, and for the firmware the
-      TDX target needs, see
+      move it out of the repository, how to start it on Google Cloud, and what it leaves out. For a Nitro
+      Enclave, and for the firmware the TDX target needs, see
       <a href="https://github.com/posix4e/cluck/blob/main/README.md#building-on-it">README.md</a>,
       <a href="https://github.com/posix4e/cluck/blob/main/TDX.md">TDX.md</a> and, for the largest example,
       <a href="https://github.com/posix4e/cluck/blob/main/evm/README.md">evm/README.md</a>.</p>
@@ -339,8 +344,8 @@ echo world | nc -N 127.0.0.1 5005                                        # from 
 
   <footer>
     cluck is licensed under the GNU Affero General Public License, version 3. This page describes the
-    repository as of 30 November 2026; <a href="https://github.com/posix4e/cluck/blob/main/TODO.md">TODO.md</a>
-    is the record that is kept current.
+    repository as of 3 December 2026. <a href="https://github.com/posix4e/cluck/blob/main/TODO.md">TODO.md</a>
+    is the record we keep current.
   </footer>
 </main>
 </body>

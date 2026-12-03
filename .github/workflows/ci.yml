@@ -321,12 +321,20 @@ jobs:
       #
       # The host's vsock module is loaded before the device's permissions are changed: loaded later, on first
       # use, it would put the device back as it was.
+      #
+      # The permissions are given by a udev rule and not by chmod. A later step installs packages, and
+      # when one of them replaces a library udev uses, the installer restarts udev, which gives every device
+      # the permissions its rules say: a chmod is undone, and the QEMU started afterwards is refused the
+      # device. That happened on 2026-12-03, when Ubuntu published a new util-linux.
       - name: The host's side of vsock
         run: |
           sudo modprobe vhost_vsock
+          echo 'KERNEL=="vhost-vsock", MODE="0666"' | sudo tee /etc/udev/rules.d/99-vhost-vsock.rules
+          sudo udevadm control --reload
+          sudo udevadm trigger --name-match=vhost-vsock
           sudo udevadm settle
-          sudo chmod 666 /dev/vhost-vsock
           ls -l /dev/vhost-vsock
+          test "$(stat -c %a /dev/vhost-vsock)" = 666
       - name: A heartbeat nobody answers stops the machine
         run: |
           scripts/build-bare silo-os
@@ -492,6 +500,7 @@ jobs:
       - name: The Secure Module, as QEMU emulates it
         run: |
           export SILO_QEMU="$HOME/qemu-nitro/bin/qemu-system-x86_64"
+          ls -l /dev/vhost-vsock
           scripts/run-qemu --microvm .lake/build/bare/virtio-probe.bzImage 120 -device virtio-nsm-device | tee probe-nsm.txt
           grep -q "probe: the secure module works" probe-nsm.txt
           scripts/run-qemu --microvm .lake/build/bare/silo-os.bzImage 300 -device vhost-vsock-device,guest-cid=17 \

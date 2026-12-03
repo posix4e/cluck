@@ -1,39 +1,39 @@
 # cluck
 
-A Lean unikernel for confidential machines, with everything built on it in one repository: Lean all the way
-down, with no Linux and no C library in the guest. An app on it is a Lean program linked with the OS into
-one image; `Demo/` is the one that comes with it, and "Building on it" below is how to put one of your own
-there. There are three things here.
+cluck is a unikernel written in Lean for confidential VMs. It is Lean all the way down, with no Linux and no
+C library in the guest. An app is a Lean program linked with the OS into one image. `Demo/` is the app that
+comes with it, and "Building on it" below shows how to add your own. Everything built on it is in this
+repository.
+
+There are three things here:
 
 - **The OS, for AWS Nitro Enclaves.** It boots with no AWS-supplied boot files, answers its parent over
   vsock, and returns an attestation that verifies on another machine. This is where the OS started, and most
   of this file and of the other documents is about it.
 - **The same OS, for Intel TDX.** It boots through x86-64 UEFI and serves the demo over a virtio Ethernet
-  link, with Ethernet, IPv4, IPv6, TCP, UDP and a DNS resolver in Lean on the same minimal runtime, and
-  returns a TDX report for a relying party to have quoted. See
-  [building and running the TDX guest](TDX.md).
-- **[`evm/`](evm/README.md), the largest app on it, in a package of its own.** An Ethereum block importer
-  and builder, begun from someone else's executable specification of the EVM in Lean, running on this OS in
-  a TDX trust domain. The OS does not depend on it: it takes the OS as a dependency, as any app would, and
-  is here as the worked example of one.
+  link. Ethernet, IPv4, IPv6, TCP, UDP and a DNS resolver are in Lean on the same minimal runtime. It returns
+  a TDX report that a relying party can have quoted. See [building and running the TDX guest](TDX.md).
+- **[`evm/`](evm/README.md), the largest app on it, in its own package.** An Ethereum block importer and
+  builder that runs on this OS in a TDX VM. It started from someone else's executable specification of the
+  EVM in Lean. The OS does not depend on it. It takes the OS as a dependency, as any app would, and is here
+  as the worked example.
 
-The OS itself is called silo-os, and keeps that name wherever a name is part of how it works: the Lake
-package is `«silo-os»`, the machine's own lines on its console begin `silo:`, and the scripts' settings begin
-`SILO_`. The two targets share the runtime, its proofs and the demo service; they differ in how the machine
-is entered, in what carries bytes to the service, and in what the attestation is.
+The OS itself is called silo-os, and that name is kept wherever a name is part of how things work: the Lake
+package is `«silo-os»`, the machine's own console lines begin with `silo:`, and the scripts' settings begin
+with `SILO_`. The two targets share the runtime, its proofs and the demo service. They differ in how the
+machine is entered, in what carries bytes to the service, and in what the attestation is.
 
-A page for the OS, what an app on it is given, and the examples, with a picture of the attestation being
-checked in a browser, is at <https://posix4e.github.io/cluck/> (`docs/`). The builder's own pages are under
-it.
+Where to read more:
 
-The report on the builder in `evm/`, for people who build blocks in trusted execution environments, is
-at <https://posix4e.github.io/cluck/report.html>: what is inside the TEE, what is still trusted, what it
-does on Google Cloud, and how to check one of its bids back to this source. [REPORT.md](REPORT.md) is the
-full record behind it, with every number and how it was measured.
-
-What is done and what is left is in [TODO.md](TODO.md). What it defends against, and what it does not, is in
-[THREAT_MODEL.md](THREAT_MODEL.md). How to work on it is in [CONTRIBUTING.md](CONTRIBUTING.md). To build a
-service of your own on it, see "Building on it" below.
+- <https://posix4e.github.io/cluck/> (`docs/`): the OS, what an app gets from it, and the examples, with a
+  picture of the attestation being checked in a browser. The builder's own pages are under it.
+- <https://posix4e.github.io/cluck/report.html>: the report on the builder in `evm/`, for people who build
+  blocks in trusted execution environments. It covers what is inside the TEE, what is still trusted, what it
+  does on Google Cloud, and how to trace one of its bids back to this source. [REPORT.md](REPORT.md) is the
+  full record behind it, with every number and how it was measured.
+- [TODO.md](TODO.md): what is done and what is left.
+- [THREAT_MODEL.md](THREAT_MODEL.md): what it defends against, and what it does not.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to work on it.
 
 Licensed under the GNU Affero General Public License, version 3 ([LICENSE](LICENSE)).
 

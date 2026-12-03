@@ -855,229 +855,270 @@ names, may not have all of them.
 
 ## The record, image by image
 
-What the images before the one that runs did, kept as the record of how it came to this. Nothing here
-is of the image that runs unless it says so. The items are in the order they were written, which is
-not strictly the order of time, and they do not add up to the whole record given under the numbers:
-the hours from 15:07 to 17:05 UTC on the 25th and from 15:03 to 15:19 on the 26th, about 560 slots,
-are in those totals and have no item here.
+This is what the images before the current one did, kept as the record of how the builder got to where
+it is. Nothing here is about the image that is running unless it says so. The items are in the order
+they were written, which is not strictly the order of time. They do not add up to the whole record
+given under the numbers: the hours from 15:07 to 17:05 UTC on the 25th and from 15:03 to 15:19 on the
+26th, about 560 slots, are in those totals and have no item here.
 
 **On Google Cloud** (`c3-standard-4` with TDX, us-central1), fed over the internet from a node 12 ms
 away, bidding at four relays with nothing paid for a win:
 
-- It has bid since 2026-11-24 18:30 UTC, but for 06:40 to 15:03 on the 26th and the minutes of each
-  change of image. To the image that runs that was two days and a quarter, not a long record, and
-  **every number in this list is of an image that no longer runs, but where a line says "since"**.
-- **All of it, to 15:04 UTC on the 25th**: 6,167 slots went by and a bid of ours was sent to a relay in
-  5,973 of them, 96.9%. About half of those slots, the ones to 04:27 on the 25th, were on images of 4.9
-  MB that still held Jaune's interpreter; the rest were on images of 4.0 MB. Of the 194 without: in 89 no relay held a registration from the slot's proposer,
-  so there was nobody to send to; 71 were three changes of image, 23 or 24 slots each; seven were the
-  three resets by Google's host (below), two or three slots each; 14 followed a slot with no block, for
-  which nothing was built then (under what is not done); twelve were built and not sent, five of them in the full pool
-  of 07:39 and seven with one block that paid nothing, which the guest does not send (five of
-  those were the first slot after a start); and one has no record and no reason found.
-  (`evm/builder/tools/day.py` counts these from the feed's records.) 30,132 bids were sent, every one judged
-  valid afterwards by reth's validator on the feeder (none was left unjudged), and eight had their
-  round end after the slot began. Valid there means that the block, run on the parent it names, comes
-  to what its header says; it does not mean the parent was still the chain's head or the randomness the
-  slot's, and nine of these blocks drew thirteen refusals from relays for those (below). In that time the guest started seven times, each time with new keys: the first start, three
-  changes of image, and the three resets.
-- **What the relays answered**, to all of it: 97,241 answers (a block goes only to the relays that hold
-  the proposer's registration, so to fewer than four on average). 66,460 were 200 and 30,666 were 202. A
-  202 says the bid was below the relay's floor and the block was not checked, so at most the 200s say a
-  relay ran the block. That they do rests on little: a few rows each of Flashbots' and Ultrasound's
-  public lists were looked at, and gave these bids with `optimistic_submission` false; Aestus' and
-  Titan's were not looked at. 27 posts had no answer in the 1.5 s allowed.
-- **What they refused**, 26 answers of 400: eight "unknown parent hash" and five on the randomness, all
-  thirteen for blocks built on the old parent when a block came late, a fault of the feeder's that is
-  said under what is not done; seven "builder not in proposer's trusted list", from Aestus, which is a
-  proposer's choice; three "payload attributes not (yet) known" from Flashbots; one "submission for
-  wrong slot"; and two, for two blocks of one slot, "block accesses blacklisted address" from Titan.
-  This builder leaves no transaction out for whose it is. Before Google Cloud, on 2026-11-24, relays
-  refused three blocks that paid nothing; the guest has since refused to send such a block.
-- **And one relay said it could not serve.** Ultrasound's answered 503 to every post of three separate
-  minutes on the 25th, 60 answers, while listing other builders' bids for the same slots; why is not
-  known here. The feed, which then stopped itself when more than one answer in twenty was not a 200 or
-  202, stopped at 15:04. It was started again at 15:07 with a rule that leaves such a relay alone for
-  ten minutes and longer and goes on with the others; what stops it now is more than one refusal in
-  twenty answers (an answer of 500 or more is not counted one) or more than one block in twenty that
-  its node does not judge valid. (Two more answers of 500 and 520 came from other
+- It has bid since 2026-11-24 18:30 UTC, except from 06:40 to 15:03 on the 26th and for the minutes of
+  each change of image. Up to the image that is running, that was two and a quarter days, which is not
+  a long record. **Every number in this list is from an image that no longer runs, except where a line
+  says "since".**
+- **Everything up to 15:04 UTC on the 25th.**
+  - 6,167 slots went by and a bid of ours was sent to a relay in 5,973 of them, or 96.9%. About half of
+    those slots, the ones up to 04:27 on the 25th, were on images of 4.9 MB that still held Jaune's
+    interpreter. The rest were on images of 4.0 MB.
+  - Of the 194 without a bid: in 89 no relay held a registration from the slot's proposer, so there
+    was nobody to send to. 71 were three changes of image, 23 or 24 slots each. Seven were the three
+    resets by Google's host (below), two or three slots each. 14 followed a slot with no block, for
+    which nothing was built then (under "What is not done"). Twelve were built and not sent: five of
+    them in the full mempool of 07:39, and seven with one block that paid nothing, which the guest does
+    not send (five of those were the first slot after a start). One has no record and we found no
+    reason. (`evm/builder/tools/day.py` counts these from the feed's records.)
+  - 30,132 bids were sent. Every one was judged valid afterwards by reth's validator on the feeder
+    (none was left unjudged), and eight had their round end after the slot began.
+  - Valid there means that the block, run on the parent it names, comes to what its header says. It
+    does not mean the parent was still the head of the chain or that the randomness was the slot's.
+    Nine of these blocks drew thirteen refusals from relays for those reasons (below).
+  - In that time the guest started seven times, each time with new keys: the first start, three
+    changes of image, and the three resets.
+- **What the relays answered** to all of that: 97,241 answers. (A block goes only to the relays that
+  hold the proposer's registration, so to fewer than four on average.) 66,460 were 200 and 30,666 were
+  202. A 202 means the bid was below the relay's floor and the block was not checked, so at most the
+  200s say a relay ran the block. The evidence that they do is thin. We looked at a few rows each of
+  Flashbots' and Ultrasound's public lists, which gave these bids with `optimistic_submission` false.
+  We did not look at Aestus' or Titan's. 27 posts had no answer in the 1.5 s allowed.
+- **What they refused**: 26 answers of 400.
+  - Eight were "unknown parent hash" and five were about the randomness. All thirteen were for blocks
+    built on the old parent when a block arrived late, a fault of the feeder's that is described under
+    "What is not done".
+  - Seven were "builder not in proposer's trusted list", from Aestus, which is a proposer's choice.
+  - Three were "payload attributes not (yet) known", from Flashbots.
+  - One was "submission for wrong slot".
+  - Two, for two blocks of one slot, were "block accesses blacklisted address", from Titan. This
+    builder leaves no transaction out because of who sent it.
+
+  Before Google Cloud, on 2026-11-24, relays refused three blocks that paid nothing. The guest has
+  since refused to send such a block.
+- **And one relay said it could not serve.** Ultrasound's answered 503 to every post in three separate
+  minutes on the 25th, 60 answers, while listing other builders' bids for the same slots. We do not
+  know why. At that time the feed stopped itself when more than one answer in twenty was not a 200 or
+  202, and it stopped at 15:04. It was started again at 15:07 with a rule that leaves such a relay
+  alone for ten minutes or longer and carries on with the others. What stops it now is more than one
+  refusal in twenty answers (an answer of 500 or more does not count as one), or more than one block in
+  twenty that its node does not judge valid. (Two more answers, a 500 and a 520, came from other
   relays, once each.)
-- **On the image of 17:12 UTC on the 25th, to 06:40 on the 26th** (it
-  had a limit on the work one transaction may cost, under what is not done): 4,037 slots went by
-  and a bid was sent in 3,964 of them, 98.2%. Of the 73 without: in 65 no relay held a registration
-  from the proposer, seven were built and not sent, and one was asked for and not built. 24,938 bids
-  were sent. 24,905 were judged valid afterwards; the other 33 were not judged, because the guest
-  shows the feeder no block while it holds a sealed message, and for six slots it held made-up ones
-  handed in through the public door to try it. Five rounds ended after their slot began. Seven rounds
-  a slot and the last bid 0.78 s before the slot, at the median. Of 79,396 answers 55,287 were 200
-  and 23,958 were 202; 20 posts had no answer, and three answers were 500 or 503.
-- **Two relays refuse blocks that touch addresses on their lists, and that stopped it.** 126 answers
+- **On the image of 17:12 UTC on the 25th, up to 06:40 on the 26th.** This image had a limit on the
+  work one transaction may cost (under "What is not done").
+  - 4,037 slots went by and a bid was sent in 3,964 of them, or 98.2%. Of the 73 without: in 65 no
+    relay held a registration from the proposer, seven were built and not sent, and one was asked for
+    and not built.
+  - 24,938 bids were sent. 24,905 were judged valid afterwards. The other 33 were not judged, because
+    the guest shows the feeder no block while it holds a sealed message, and for six slots it held
+    made-up ones that we handed in through the public door to test it. Five rounds ended after their
+    slot began.
+  - At the median there were seven rounds a slot and the last bid was 0.78 s before the slot.
+  - Of 79,396 answers, 55,287 were 200 and 23,958 were 202. 20 posts had no answer, and three answers
+    were 500 or 503.
+- **Two relays refuse blocks that touch blacklisted addresses, and that stopped the feed.** 126 answers
   of 400 in that time said "block accesses blacklisted address", for four addresses, from Flashbots'
-  relay and Titan's; Ultrasound's and Aestus' took the same blocks. (Two more 400s were for other
-  things.) They stayed under one answer in twenty until 06:38 on the 26th: in the two minutes from
-  then 64 came, for blocks of six slots, and the feeder stopped itself by its own rule. The feeder
-  was then changed so that a relay that refuses a block for this is sent no more on that head, and
-  was started again with that rule at 15:03 UTC the same day. Such transactions are not left out:
-  the blocks that hold them still go to the relays that take them. From then to 23:48 that day no
-  relay refused a block for this.
-- **On the image of 15:19 to 19:10 UTC on the 26th** (the first with the hole under its stack and
-  with what a request gave kept): 1,155 slots went by and a bid was sent in 1,144, 99.0%; in the
-  other 11 no relay held a registration from the proposer. 9,281 bids sent, every one judged valid
-  afterwards; no round ended after its slot began. Eight rounds a slot and the last bid 0.75 s
-  before the slot, at the median. Of 29,646 answers 22,252 were 200 and 7,320 were 202; three posts
-  had no answer and one answer was 503.
-- **One relay says it is posted to too often.** The other 70 answers in those hours were 429, "too
-  many requests", all from Ultrasound's relay and all after 17:19, when a change to the feeder
-  brought a round down from 0.95 s to 0.76 s: never before a slot's seventh round, and then to every
-  other one, which is what a limit of about one block a second looks like. The feeder now posts to a
-  relay that has said so no more often than every 1.3 s, and its last block of a slot whenever it
-  can tell which that is; the other three get every round. That relay therefore holds a bid of ours
-  that is up to a second or so older than the others' for most of a slot.
-- **On the image of 19:15 to 23:48 UTC on the 26th** (it decodes and checks the headers it is given
-  once and not on every request, and turns a bid into a point of the curve with this project's
-  arithmetic and no longer the third-party library's; a request took the guest less than half the
-  time): 1,368 slots went by and a bid was sent in 1,311, 95.8%. Of the 57 without: in 24 no relay
-  held a registration from the proposer, and 33 were built and nothing sent (next item). 15,474
-  bids sent, every one judged valid afterwards; no round ended after its slot began. Twelve rounds a
-  slot, 0.52 s a round, and the last bid 0.85 s before the slot, at the median. Of 44,562 answers
-  38,514 were 200 and 6,034 were 202; five were 429, five were 400 (four for blocks on a parent or
-  slot the relay had moved on from, one "simulation failed: could not find parent block"), and four
-  posts had no answer.
-- **Built and nothing sent, in 33 of those 1,368 slots.** Each of them had one round and no more.
-  In nearly all the request was 10 MB or more and took the feeder 6 to 9 s to gather: the pool that
-  night held transactions, several at a time, that each read about 1,100 storage slots, beside the
-  kind that touches hundreds of accounts. The block that came of such a round either had nothing
-  in it (about a quarter of them) or was ended by the guest more than half a second after the time
-  its request allowed, and the guest sends neither. The image before had no such slot because its
-  hours had no such transactions: all 33 came after 20:40 UTC. (Some thirty more slots had a last
-  round with nothing in it and an earlier bid that stood; that is under what is not done.)
-  For this the feeder has a rule since 00:53 UTC on the
-  27th: a transaction's width is the accounts it touches and a quarter of the storage slots it
-  reads, 99 in 100 are narrower than 60 and always proposed, and the wider ones of a round are
-  proposed while they fit what the round has time for, which in a head's first round is little.
-  In 60 slots where this is developed, with the same transactions in the pool, it held some back
-  in twelve: every slot had a block sent, and no first round took more than 2.2 s where six of 40
-  had taken 4.4 to 5.4 s without it. At the relays since, to 03:14 UTC on the 27th (705 slots), the
-  only slots built for with nothing sent were the three the feed began an hour's run in. It is a choice
-  by what a transaction costs to prove and not by whose it is, as the feeder's leaving out
-  transactions that are slow to run is (under what is not done).
-- **A flaw in the engine, found on the 26th and in every image before the one that runs now.** When a
-  transaction is left out of a block because the proofs do not reach a storage slot it reads, the
-  engine could keep that slot as an empty one, and a later transaction of the same block reading it
-  would be run on a value the state does not have: an invalid block, bid for. No such block is
-  known, and each one counted above as valid was judged by a node after it was built; a relay that
-  checks blocks would refuse one. It is put right in the source and tested there
-  ([THREAT_MODEL.md](THREAT_MODEL.md) has the whole of it), and the image that runs since 23:53 UTC
-  on the 26th has the correction.
-- **Two hours on one image looked at closely** (the third of the eight there have been; from 04:28 UTC on
-  the 25th, 600 slots): 3,172 blocks built and 3,102 sent. Of the 70 not sent, 42 were for proposers no
-  relay had a registration from, 26 paid no more than one already sent for the slot, and two were too
-  late. Of 9,934 answers 7,024 were 200, 2,907 were 202 and three were none; none was a refusal.
-- **Timing** in those two hours: two of the 3,102 bids had their round end after the slot began, by 0.6
-  s and 0.8 s, both in rounds in which one relay gave no answer in the time allowed. The last bid of a
-  slot was in 0.81 s before it at the median. Five rounds a slot, 1.1 s a round at the median. A slot's last
-  round is its largest: at the median of each part, 0.35 s of the feeder gathering transactions and
-  proofs and 0.98 s of asking the guest, which is the request (2.2 MB by then) crossing the internet,
-  the build, and the posts to the relays with their answers. Measured apart on an earlier image, those
-  three took 0.15 s, 0.45 s and 0.07 s. Since 12:28 on the 25th the feeder no longer waits between
-  rounds: in the two hours from 12:48 (600 slots) six rounds a slot at the median, and the last bid
-  0.76 s before the slot.
-- **The first hours were slower.** The first, from 18:30 UTC on the 24th: 1,121 blocks built and 1,088
-  sent, four rounds a slot 1.6 s apart, two bids answered after their slot began. The hour from 19:58,
-  on the next image: 1,540 built and 1,490 sent; 4,840 answers, of them 3,344 200, 1,495 202 and one
-  none; no bid answered after its slot began.
-- **Until the image of 04:27 on the 25th, Google's host reset the trust domain on about one request in
-  eight for a quote** (17 of 130 on a test machine, three of fifteen on the running one). Three times in
-  six hours (22:58 and 23:58 UTC on the 24th, 01:59 on the 25th) the guest asked to have a quote made,
-  the call never returned, and the trust domain was started afresh with nothing on its console. Every
-  start draws new keys, so for more than three hours that night its bids at the relays were under keys
-  this repository did not name; the bidding went on, some slots later each time. The cause was found by
-  trial: the firmware keeps a timer interrupt going every 10 ms, and the resets came when one fell due
-  while the host was making the quote. Why the host does that is not known here. A Linux guest, which
-  does not run the firmware's timer, got 350 quotes of
-  350. That image stopped the timer for the call: 818 requests on Google's machines (768 on a test
-  machine, 50 on the running one) and no reset. The images since stop it once, when they start:
-  on the first two of them 505 requests (400 on a test machine, 105 on the running ones) and no
-  reset. Once in those, the
-  connection for the next request was not made in the ten seconds allowed, with the guest still up
-  and under the same key; that is not explained. The feeder, which asked every hour, now asks once
-  for each start.
-- **How a slot's last round came to nothing, image by image.** A slot's last round is begun as late as
-  will fit, after a wait. On the image of 17:12 on the 25th, in 143 of 3,096 slots from Google Cloud (17:13 UTC on 2026-11-25 to 03:31 on
-  the 26th; 182 of 4,037 by 06:40) that round's request, two megabytes sent from the machine with the node, was so long in
-  arriving (0.38 s at the median, where the round before took 0.12 s) that the time it allowed for
-  transactions was gone: the block had none in it, the guest kept it back, and the slot's last bid was
-  an earlier round's, 3.1 s before the slot at the median. By the sending machine's own account
-  of its TCP, packets lost between it and the guest hold its sending window near 150 packets and now
-  and then far lower, and such a request is 1,200 or more. Those requests were larger than they
-  need be: each carried again nearly everything the one before it did. The images since 15:19 on
-  the 26th are sent only what they have not been. In a trial on Google Cloud with no relay (300 slots each way, one
-  hour after the other) the last round's request was 0.25 MB at the median where it had been 2.2, a round took
-  0.89 s where 1.07, and the last round still came to nothing in 6 slots of 300 where 10. What was
-  left had another cause: a round built its block from nothing, so one left less time than the
-  round before used could not do as well. On the image of 19:15 on the 26th, 38 of 1,368 slots at
-  the relays had a last round with nothing in it. The image that runs now goes on from the block
-  before (under what it does), and in 1,000 slots where this is developed three had such a last
-  round, one of them its only round, the cases said under the numbers.
-- **A full pool, and one slow transaction: what happened.** For three minutes on
-  2026-11-25 the feeder had 400 transactions to propose, which is the most it takes from its node's
-  pool; rounds took 6 to 12 s where they take one, and on Google Cloud five slots in a row went by with
-  nothing sent. One call to the point evaluation precompile cost the guest 3 s: that arithmetic, and
-  BLS12-381's for the precompiled contracts, is still Jaune's on numbers of any size, and the guest looked at its
-  clock between transactions and not inside one. The feeder now leaves such transactions out and gives a
-  round no more than fits its time. The image of 12:47 that day puts a full pool's transactions in order
-  less wastefully: of four requests kept from those minutes, three were built in 55% to 70% of the time
-  the image before took, and the fourth, the one with the point evaluation, in 86%. The pool filled
-  again an hour and a half later and three times after: with the feeder's change every such slot had a
-  bid, on Google Cloud (29 slots with 300 or more pending) and here (40), though in a third of the
-  fullest only one bid, ready five seconds before the slot. (The feeder judged a second round by what
-  the first had cost. It no longer does; in 40 slots here since, three of them full, every slot's last
-  block was ready within 1.5 s of the slot.) The images since 17:12 on the 25th have a limit of their own, so that this
-  no longer rests on the feeder: a table says what each precompiled contract costs in time for its
-  input, from measurements on the guest's runtime, and a transaction in a block being built gets a
-  quarter of a second of it; a call there is none left for fails without being run and the transaction
-  is left out. With the feeder's filter off, the guest's longest round in 8,296 was 1.38 s (below, under one machine). What
-  that leaves: the table is an estimate, and for four BLS12-381 contracts a guess above the ones
-  measured; work outside precompiled contracts is bounded by gas alone, which was not measured against
-  time; a transaction left out costs its quarter second again every round, since the feeder is not told;
-  and transactions that need those contracts for longer than that are still not built in at all.
+  relay and Titan's. Ultrasound's and Aestus' accepted the same blocks. (Two more 400s were for other
+  things.) These stayed under one answer in twenty until 06:38 on the 26th. In the two minutes from
+  then 64 came, for blocks of six slots, and the feeder stopped itself by its own rule.
+
+  The feeder was then changed so that a relay that refuses a block for this is sent nothing more on
+  that head, and it was started again with that rule at 15:03 UTC the same day. Such transactions are
+  not left out: the blocks that hold them still go to the relays that accept them. From then to 23:48
+  that day no relay refused a block for this.
+- **On the image of 15:19 to 19:10 UTC on the 26th.** This was the first image with the guard under its
+  stack, and the first that kept what a request gave it.
+  - 1,155 slots went by and a bid was sent in 1,144, or 99.0%. In the other 11 no relay held a
+    registration from the proposer.
+  - 9,281 bids were sent, and every one was judged valid afterwards. No round ended after its slot
+    began.
+  - At the median there were eight rounds a slot and the last bid was 0.75 s before the slot.
+  - Of 29,646 answers, 22,252 were 200 and 7,320 were 202. Three posts had no answer and one answer
+    was 503.
+- **One relay says it is posted to too often.** The other 70 answers in those hours were 429, "too many
+  requests". All were from Ultrasound's relay and all came after 17:19, when a change to the feeder
+  brought a round down from 0.95 s to 0.76 s. They never came before a slot's seventh round, and then
+  came to every other one, which is what a limit of about one block a second looks like.
+
+  The feeder now posts to a relay that has said this no more often than every 1.3 s, and always posts
+  its last block of a slot when it can tell which that is. The other three get every round. So for most
+  of a slot that relay holds a bid of ours that is up to a second or so older than the others'.
+- **On the image of 19:15 to 23:48 UTC on the 26th.** This image decodes and checks the headers it is
+  given once and not on every request. It turns a bid into a point on the curve with this project's
+  arithmetic and no longer the third-party library's. A request took the guest less than half the time.
+  - 1,368 slots went by and a bid was sent in 1,311, or 95.8%. Of the 57 without: in 24 no relay held
+    a registration from the proposer, and 33 were built and nothing sent (next item).
+  - 15,474 bids were sent, and every one was judged valid afterwards. No round ended after its slot
+    began.
+  - At the median there were twelve rounds a slot, a round took 0.52 s, and the last bid was 0.85 s
+    before the slot.
+  - Of 44,562 answers, 38,514 were 200 and 6,034 were 202. Five were 429. Five were 400: four for
+    blocks on a parent or slot the relay had moved on from, and one "simulation failed: could not find
+    parent block". Four posts had no answer.
+- **Built and nothing sent, in 33 of those 1,368 slots.** Each of them had one round and no more. In
+  nearly all of them the request was 10 MB or more and took the feeder 6 to 9 s to gather. The mempool
+  that night held transactions, several at a time, that each read about 1,100 storage slots, alongside
+  the kind that touches hundreds of accounts. The block from such a round either was empty (about a
+  quarter of them) or was finished by the guest more than half a second after the time its request
+  allowed, and the guest sends neither. The image before had no such slot because its hours had no
+  such transactions: all 33 came after 20:40 UTC. (Some thirty more slots had an empty last round and
+  an earlier bid that stood. That is under "What is not done".)
+
+  Since 00:53 UTC on the 27th the feeder has a rule for this. A transaction's width is the number of
+  accounts it touches plus a quarter of the storage slots it reads. 99 in 100 are narrower than 60 and
+  are always proposed. The wider ones in a round are proposed while they fit what the round has time
+  for, which in a head's first round is little.
+
+  In 60 slots on our own machine, with the same transactions in the mempool, the rule held some back
+  in twelve. Every slot had a block sent, and no first round took more than 2.2 s, where six of 40 had
+  taken 4.4 to 5.4 s without it. At the relays since, up to 03:14 UTC on the 27th (705 slots), the only
+  slots built for with nothing sent were the three that the feed began an hourly run in. The rule
+  chooses by what a transaction costs to prove and not by who sent it, as does the feeder's rule of
+  leaving out transactions that are slow to run (under "What is not done").
+- **A bug in the engine, found on the 26th, was in every image before the one that is running now.**
+  When a transaction is left out of a block because the proofs do not reach a storage slot it reads,
+  the engine could keep that slot as an empty one. A later transaction in the same block that read it
+  would then be run on a value the state does not have. The result would be an invalid block, with a
+  bid on it. We know of no such block. Each one counted above as valid was judged by a node after it
+  was built, and a relay that checks blocks would refuse one. It is fixed in the source and tested
+  there ([THREAT_MODEL.md](THREAT_MODEL.md) has the full account), and the image that has been running
+  since 23:53 UTC on the 26th has the fix.
+- **Two hours on one image, looked at closely** (the third of the eight there have been; from 04:28 UTC
+  on the 25th, 600 slots). 3,172 blocks were built and 3,102 sent. Of the 70 not sent, 42 were for
+  proposers no relay had a registration from, 26 paid no more than one already sent for the slot, and
+  two were too late. Of 9,934 answers, 7,024 were 200, 2,907 were 202 and three were none. None was a
+  refusal.
+- **Timing** in those two hours.
+  - Two of the 3,102 bids had their round end after the slot began, by 0.6 s and 0.8 s. Both were in
+    rounds in which one relay gave no answer in the time allowed.
+  - The last bid of a slot was in 0.81 s before it at the median. There were five rounds a slot, and a
+    round took 1.1 s at the median.
+  - A slot's last round is its largest. At the median of each part, the feeder spent 0.35 s gathering
+    transactions and proofs and 0.98 s asking the guest. Asking the guest is the request (2.2 MB by
+    then) crossing the internet, the build, and the posts to the relays with their answers. Measured
+    separately on an earlier image, those three took 0.15 s, 0.45 s and 0.07 s.
+  - Since 12:28 on the 25th the feeder no longer waits between rounds. In the two hours from 12:48
+    (600 slots) there were six rounds a slot at the median, and the last bid was 0.76 s before the
+    slot.
+- **The first hours were slower.** In the first hour, from 18:30 UTC on the 24th, 1,121 blocks were
+  built and 1,088 sent, with four rounds a slot 1.6 s apart, and two bids were answered after their
+  slot began. In the hour from 19:58, on the next image, 1,540 were built and 1,490 sent. Of 4,840
+  answers, 3,344 were 200, 1,495 were 202 and one was none. No bid was answered after its slot began.
+- **Until the image of 04:27 on the 25th, Google's host reset the TDX VM on about one request in eight
+  for a quote** (17 of 130 on a test machine, three of fifteen on the running one).
+  - Three times in six hours (22:58 and 23:58 UTC on the 24th, 01:59 on the 25th) the guest asked for
+    a quote, the call never returned, and the VM was started afresh with nothing on its console.
+  - Every start generates new keys. So for more than three hours that night its bids at the relays
+    were under keys this repository did not name. The bidding went on, some slots later each time.
+  - We found the cause by experiment. The firmware keeps a timer interrupt going every 10 ms, and the
+    resets came when one fell due while the host was making the quote. We do not know why the host
+    does that. A Linux guest, which does not run the firmware's timer, got 350 quotes out of 350.
+  - That image stopped the timer for the call: 818 requests on Google's machines (768 on a test
+    machine, 50 on the running one) and no reset. The images since stop it once, when they start. On
+    the first two of them there were 505 requests (400 on a test machine, 105 on the running ones) and
+    no reset.
+  - Once in those, the connection for the next request was not made in the ten seconds allowed, with
+    the guest still up and under the same key. That is not explained.
+  - The feeder used to ask every hour. It now asks once for each start.
+- **How a slot's last round came to nothing, image by image.** A slot's last round is started as late
+  as will fit, after a wait.
+  - On the image of 17:12 on the 25th, that round came to nothing in 143 of 3,096 slots from Google
+    Cloud (17:13 UTC on 2026-11-25 to 03:31 on the 26th; 182 of 4,037 by 06:40). The round's request
+    was two megabytes sent from the machine with the node, and it took so long to arrive (0.38 s at
+    the median, where the round before took 0.12 s) that the time it allowed for transactions was
+    gone. The block was empty, the guest held it back, and the slot's last bid was an earlier round's,
+    3.1 s before the slot at the median.
+  - By the sending machine's own TCP statistics, packets lost between it and the guest hold its
+    sending window near 150 packets and now and then far lower, and such a request is 1,200 or more.
+    Those requests were larger than they needed to be: each carried again nearly everything the one
+    before it did.
+  - The images since 15:19 on the 26th are sent only what they have not already been sent. In a trial
+    on Google Cloud with no relay (300 slots each way, one hour after the other) the last round's
+    request was 0.25 MB at the median where it had been 2.2, a round took 0.89 s where it had taken
+    1.07, and the last round still came to nothing in 6 slots of 300 where it had in 10.
+  - What was left had another cause. A round built its block from scratch, so a round with less time
+    left than the previous round had used could not do as well. On the image of 19:15 on the 26th, 38
+    of 1,368 slots at the relays had an empty last round.
+  - The image that is running now continues from the block before (under "What it does"). In 1,000
+    slots on our own machine three had such a last round, one of them its only round. Those are the
+    cases described under the numbers.
+- **A full mempool, and one slow transaction: what happened.**
+  - For three minutes on 2026-11-25 the feeder had 400 transactions to propose, which is the most it
+    takes from its node's mempool. Rounds took 6 to 12 s where they normally take one, and on Google
+    Cloud five slots in a row went by with nothing sent.
+  - One call to the point-evaluation precompile cost the guest 3 s. That arithmetic, and BLS12-381's
+    for the precompiled contracts, is still Jaune's on numbers of any size, and the guest looked at
+    its clock between transactions and not inside one. The feeder now leaves such transactions out and
+    gives a round no more than fits its time.
+  - The image of 12:47 that day orders a full mempool's transactions less wastefully. Of four requests
+    kept from those minutes, three were built in 55% to 70% of the time the image before took, and the
+    fourth, the one with the point evaluation, in 86%.
+  - The mempool filled again an hour and a half later and three times after. With the feeder's change
+    every such slot had a bid, on Google Cloud (29 slots with 300 or more pending) and on our own
+    machine (40), though in a third of the fullest there was only one bid, ready five seconds before
+    the slot. (The feeder judged a second round by what the first had cost. It no longer does. In 40
+    slots on our machine since, three of them full, every slot's last block was ready within 1.5 s of
+    the slot.)
+  - The images since 17:12 on the 25th have a limit of their own, so that this no longer depends on
+    the feeder. A table says what each precompiled contract costs in time for its input, from
+    measurements on the guest's runtime. A transaction in a block being built gets a quarter of a
+    second of that time. A call that there is no time left for fails without being run, and the
+    transaction is left out. With the feeder's filter off, the guest's longest round in 8,296 was
+    1.38 s (below, under one machine).
+  - What that leaves open: the table is an estimate, and for four BLS12-381 contracts it is a guess
+    set above the measured ones. Work outside precompiled contracts is bounded by gas alone, which was
+    not measured against time. A transaction that is left out costs its quarter second again every
+    round, because the feeder is not told. And transactions that need those contracts for longer than
+    that are still not built in at all.
 - **No proposer took one of its blocks**, and none was expected to.
 
-**On one machine** (Xeon Gold 6526Y; guest in TDX; in place of the relays the test relay beside it, and
-reth's validator to judge each block). An image built to post to the test relay is another file than the
-one that posts to the real ones, with another measurement; the code is the same but for the list of
-relays and their certificates' roots.
+**On one machine** (Xeon Gold 6526Y, with the guest in TDX, the test relay beside it in place of the
+relays, and reth's validator to judge each block). An image built to post to the test relay is a
+different file from the one that posts to the real relays, with a different measurement. The code is
+the same except for the list of relays and their certificate roots.
 
 - 1,000 slots in a row on the code of the image that ran on Google Cloud until 12:47 UTC on the 25th,
-  but for one later change to how a quote is asked for: every slot with a block sent, 6,790 blocks sent,
-  every one judged valid by reth's validator and taken by the test relay, none late. Seven rounds a
-  slot, 0.75 s apart; 0.35 s of the guest's work for each.
-- 1,000 slots on the code after it (the firmware's timer stopped for good): 998 with a block sent, 6,627
-  blocks, all valid. The two slots without were in three minutes of a full pool.
+  except for one later change to how a quote is asked for. Every slot had a block sent. 6,790 blocks
+  were sent, and every one was judged valid by reth's validator and accepted by the test relay. None
+  was late. There were seven rounds a slot, 0.75 s apart, with 0.35 s of the guest's work for each.
+- 1,000 slots on the code after it (the firmware's timer stopped for good). 998 had a block sent, with
+  6,627 blocks, all valid. The two slots without were in three minutes of a full mempool.
 - 1,000 slots on the code that ran on Google Cloud from 12:47 to 17:05 on the 25th (it orders a full
-  pool faster), with the feeder's limit on what a round carries: 999 with a block sent, the one without
-  being the first, which the run joined 1.3 s before it. 7,189 blocks built and 7,039 sent, all valid,
-  none late; eight rounds a slot at the median, 0.33 s of the guest's work for each. The feeder had as
-  many transactions as it will propose (400) in twelve of those slots, and every one had a block sent.
-- On the code of the image that ran on Google Cloud from 17:12 on the 25th, with the feeder leaving no transaction out for being slow, so
-  that the guest's own limit was what was tried: 987 slots, for which the feeder asked 1,000 times
-  (thirteen twice: it took a slot for empty after four seconds then, and the block came later). 8,271
-  blocks built and 8,133 sent, all valid, none late; nine rounds a slot. The guest's longest round was
-  1.38 s of 8,296, where a round with a slow transaction in it had taken as much as nine. The pool was
-  full far more often than in any run before: 300 or more pending in 116 of the 1,000 and all 400 in 67.
-  Two slots had no block that could be used, both for the feeder's time and not the guest's: once a
-  proof was missing after 4.8 s of gathering and 0.3 s were left to mend it, and once the node had the
-  new head nine seconds into its slot. How many transactions the guest's limit left out is not counted;
-  the guest does not say.
-- The runs since: 1,000 slots on the image of 23:53 on the 26th, under the numbers with the image
-  that runs, and 1,000 on the image of 19:15 before it, of which this report gives only that it had
-  14 rounds a slot (TODO.md has it).
-- What "1,000 slots" means in the runs before the one on the image of 17:12: slots this was asked to build for. The feeder
-  asked once for each new block of the chain, for the slot after it. In the run on the code of 12:47,
-  1,003 slots went by; the three not counted followed a slot whose proposer proposed nothing, and
-  nothing was built for them.
+  mempool faster), with the feeder's limit on what a round carries. 999 had a block sent. The one
+  without was the first, which the run joined 1.3 s before it. 7,189 blocks were built and 7,039 sent,
+  all valid, none late. There were eight rounds a slot at the median, with 0.33 s of the guest's work
+  for each. The feeder had as many transactions as it will propose (400) in twelve of those slots, and
+  every one had a block sent.
+- On the code of the image that ran on Google Cloud from 17:12 on the 25th, with the feeder leaving no
+  transaction out for being slow, so that the guest's own limit was what was tested.
+  - There were 987 slots, for which the feeder asked 1,000 times (thirteen twice: at that time it took
+    a slot for empty after four seconds, and the block came later).
+  - 8,271 blocks were built and 8,133 sent, all valid, none late, with nine rounds a slot.
+  - The guest's longest round was 1.38 s of 8,296, where a round with a slow transaction in it had
+    taken as much as nine.
+  - The mempool was full far more often than in any run before: 300 or more pending in 116 of the
+    1,000, and all 400 in 67.
+  - Two slots had no usable block, both because of the feeder's time and not the guest's. Once a proof
+    was missing after 4.8 s of gathering and 0.3 s were left to fix it, and once the node had the new
+    head nine seconds into its slot.
+  - How many transactions the guest's limit left out is not counted. The guest does not say.
+- The runs since: 1,000 slots on the image of 23:53 on the 26th, which is under the numbers with the
+  image that is running, and 1,000 on the image of 19:15 before it. For that one this report gives only
+  that it had 14 rounds a slot (TODO.md has the rest).
+- What "1,000 slots" means in the runs before the one on the image of 17:12: slots the builder was
+  asked to build for. The feeder asked once for each new block of the chain, for the slot after it. In
+  the run on the code of 12:47, 1,003 slots went by. The three not counted followed a slot whose
+  proposer proposed nothing, and nothing was built for them.
 - Before those, on the two images before them: 999 slots each (each run joined its first slot too
-  late), 7,017 and 6,415 blocks, all valid, none late.
+  late), with 7,017 and 6,415 blocks, all valid, none late.
 - Three runs of 1,000 slots on earlier images: two with a block for every slot, one with 998.
 
 [bn]: https://buildernet.org/blog/2025/04/28/buildernet-v1.3

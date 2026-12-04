@@ -17,6 +17,8 @@ header as the template and the transactions as what is proposed.
   has to be that nothing was built (4 when what is missing is needed before or after the transactions, by
   a system call; 6 or 7 otherwise), or a block that `Evm.Stateless` accepts with the whole witness: with
   less to go on it may build a smaller block, never a wrong one.
+- **A transaction the machine added.** One marked as added by the machine and not by the request's sender
+  is tried first, wherever it was listed and whatever it pays (`Build.inOrder`).
 
     .lake/build/bin/build-test             (from evm/: the three fixtures in fixtures/stateless/)
     .lake/build/bin/build-test write       (the same, and fixtures/build/ made again from them: a request
@@ -441,6 +443,37 @@ def ordered (tally : Tally) : IO Tally := do
       (got == (byTipByPairs waiting).map (·.place) && got.size == count)
   return tally
 
+/-- `Build.inOrder`: the transactions the machine added go before the request's own under either rule,
+wherever they stand and whatever they pay, and each of the two parts is in the rule's order. On lists made
+up as `ordered` makes them, with one transaction in three marked as added. -/
+def addedFirst (tally : Tally) : IO Tally := do
+  let mut tally := tally
+  let mut seed := 20261204
+  let places (list : List Build.Candidate) : List Nat := list.map (·.place)
+  for (count, signers, nonces, tips) in [(0, 1, 1, 1), (1, 1, 1, 1), (40, 7, 4, 3), (120, 30, 6, 1000), (200, 200, 1, 2)] do
+    let mut list : List Build.Candidate := []
+    for place in [0:count] do
+      seed := (seed * 1103515245 + 12345) % 2147483648
+      let drawn := seed / 4096
+      let tx : Transaction :=
+        { nonce := ((drawn / 7) % nonces).toUInt64, gasLimit := 21000, value := 0, data := [], v := 0, r := [], s := [],
+          type := .legacy 1 none }
+      list := { place, tx, sender := ((drawn % signers).toUInt32, (0, 0)), tip := (drawn / 1000) % tips,
+                added := drawn % 3 == 0 } :: list
+    let waiting := list.reverse
+    let (added, own) := waiting.partition (·.added)
+    tally ← tally.expect s!"of {count} transactions as given, those the machine added are not first, or a part is out of order"
+      (places (Build.inOrder 0 waiting) == places added ++ places own)
+    tally ← tally.expect s!"of {count} transactions by what each pays, those the machine added are not first, or a part is out of order"
+      (places (Build.inOrder 1 waiting) == places (byTipByPairs added).toList ++ places (byTipByPairs own).toList)
+  -- One the machine added, paying nothing and listed last, against one of the request's own paying a great deal.
+  let tx : Transaction :=
+    { nonce := 0, gasLimit := 21000, value := 0, data := [], v := 0, r := [], s := [], type := .legacy 1 none }
+  let theirs : Build.Candidate := { place := 0, tx, sender := (1, (0, 0)), tip := 1000000000000 }
+  let machines : Build.Candidate := { place := 1, tx, sender := (2, (0, 0)), tip := 0, added := true }
+  tally.expect "a transaction the machine added, paying nothing and listed last, is not tried first"
+    (places (Build.inOrder 0 [theirs, machines]) == [1, 0] && places (Build.inOrder 1 [theirs, machines]) == [1, 0])
+
 /-- What the engine's world could not be told it does not remember as anything (`Fast/State.lean`). A
 transaction that asks for a slot or an account nothing can answer for is undone, and after the undoing
 the world must hold of that slot and that account what it held before: nothing. (Until 2026-11-26 it
@@ -482,6 +515,7 @@ def main (args : List String) : IO UInt32 := do
   tally ← worldChecks tally
   tally ← sealedFor tally
   tally ← ordered tally
+  tally ← addedFirst tally
   -- Every case is put to Jaune's builder and then to the fast engine's.
   for engine in [false, true] do
     for name in ["highGasUsage-11", "wallet2outOf3txsRevokeAndConfirmAgain-8", "DelegateCallSpam-1"] do

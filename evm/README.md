@@ -10,8 +10,12 @@ written in Lean with no foreign code, at the same Lean version as the OS; this p
 here is a client: there is no network of peers, no mempool and no store, and whatever state a request needs
 travels in it.
 
-It is an experiment, in a package of its own. The OS does not depend on it, no image the OS releases holds
-it, and continuous integration does not build it. What has been run and what it showed is in
+It is an experiment, in a package of its own. The OS does not depend on it, and no image the OS releases
+holds it. Continuous integration builds it and runs its tests as ordinary processes (the `builder` job of
+`.github/workflows/ci.yml`), and when the guest on Google Cloud is started again, builds that guest's image
+from its recorded commit on a machine of GitHub's and checks that the guest's quote names it (`image.yml`).
+The image in a machine, anything in a trust domain, and the runs of slots are run by hand. What has been
+run and what it showed is in
 [../TODO.md](../TODO.md); what it adds to the threat model is the example at the end of
 [../THREAT_MODEL.md](../THREAT_MODEL.md).
 

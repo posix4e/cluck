@@ -103,4 +103,39 @@ def main : IO Unit := do
   check "NV_DefineSpace cc" (rd32BE ds 6 == ccNvDefineSpace)
   check "NV_DefineSpace nvIndex" (rd32BE ds 31 == nvIndexUserData)
   check "NV_DefineSpace dataSize" (rd16BE ds 43 == 64)
+  -- 6. Multi-PCR read, PCR_Extend, and multi-PCR Quote
+  let extCmd := buildPcrExtendSha256 11 digest32
+  check "pcrExtend len == 65" (extCmd.size == 65)
+  check "pcrExtend cc == 0x182" (rd32BE extCmd 6 == ccPcrExtend)
+  check "pcrExtend handle == 11" (rd32BE extCmd 10 == 11)
+  check "pcrExtend alg == sha256" (rd16BE extCmd 31 == algSha256)
+
+  let mCmd := buildPcrReadMultiSha256 [0, 1, 2, 4, 7, 11]
+  check "pcrReadMulti len == 20" (mCmd.size == 20)
+  check "pcrReadMulti b0 == 0x97 (bits 0,1,2,4,7)" (mCmd[17]! == 0x97)
+  check "pcrReadMulti b1 == 0x08 (bit 11)" (mCmd[18]! == 0x08)
+
+  let d0 := ByteArray.mk (Array.replicate 32 0x10)
+  let d1 := ByteArray.mk (Array.replicate 32 0x11)
+  let mRsp := push16BE .empty tagNoSessions
+    ++ push32BE .empty (21 + 4 + 4 + 34 + 34).toUInt32
+    ++ push32BE .empty 0
+    ++ push32BE .empty 1
+    ++ push32BE .empty 1
+    ++ push16BE .empty algSha256
+    ++ ByteArray.mk #[3, 0x03, 0, 0]
+    ++ push32BE .empty 2
+    ++ push16BE .empty 32 ++ d0
+    ++ push16BE .empty 32 ++ d1
+  match parsePcrReadMultiSha256? mRsp with
+  | none => check "parsePcrReadMultiSha256? roundtrip" false
+  | some arr =>
+    check "parsePcrReadMultiSha256? count == 2" (arr.size == 2)
+    check "parsePcrReadMultiSha256?[0]" (arr[0]! == d0)
+    check "parsePcrReadMultiSha256?[1]" (arr[1]! == d1)
+
+  let mqCmd := buildQuoteMultiSha256 handleAk qual [0, 1, 2, 4, 7, 11]
+  check "quoteMulti len == 73" (mqCmd.size == 73)
+  check "quoteMulti b0 == 0x97" (mqCmd[70]! == 0x97)
+  check "quoteMulti b1 == 0x08" (mqCmd[71]! == 0x08)
   IO.println "tpm2-test: all checks passed" 

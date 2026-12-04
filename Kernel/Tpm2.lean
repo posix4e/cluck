@@ -27,6 +27,7 @@ def ccNvRead       : UInt32 := 0x0000014e
 def ccQuote        : UInt32 := 0x00000158
 def ccNvReadPublic : UInt32 := 0x00000169
 def ccPcrRead      : UInt32 := 0x0000017e
+def ccPcrExtend    : UInt32 := 0x00000182
 
 def algSha256 : UInt16 := 0x000b
 def algNull   : UInt16 := 0x0010
@@ -56,12 +57,19 @@ private def pwAuthArea : ByteArray :=
   push32BE (push32BE .empty 9) handlePwSession
     |>.push 0 |>.push 0 |>.push 0 |>.push 0 |>.push 0
 
-private def pcrSelectionSha256 (pcrIndex : Nat) : ByteArray :=
-  let b0 : UInt8 := if pcrIndex < 8 then (1 : UInt8) <<< pcrIndex.toUInt8 else 0
-  let b1 : UInt8 := if pcrIndex >= 8 && pcrIndex < 16 then (1 : UInt8) <<< (pcrIndex - 8).toUInt8 else 0
-  let b2 : UInt8 := if pcrIndex >= 16 && pcrIndex < 24 then (1 : UInt8) <<< (pcrIndex - 16).toUInt8 else 0
-  push16BE (push32BE .empty 1) algSha256
+def pcrSelectionMultiSha256 (pcrs : List Nat) : ByteArray := Id.run do
+  let mut b0 : UInt8 := 0
+  let mut b1 : UInt8 := 0
+  let mut b2 : UInt8 := 0
+  for pcrIndex in pcrs do
+    if pcrIndex < 8 then b0 := b0 ||| ((1 : UInt8) <<< pcrIndex.toUInt8)
+    else if pcrIndex < 16 then b1 := b1 ||| ((1 : UInt8) <<< (pcrIndex - 8).toUInt8)
+    else if pcrIndex < 24 then b2 := b2 ||| ((1 : UInt8) <<< (pcrIndex - 16).toUInt8)
+  return push16BE (push32BE .empty 1) algSha256
     |>.push 3 |>.push b0 |>.push b1 |>.push b2
+
+private def pcrSelectionSha256 (pcrIndex : Nat) : ByteArray :=
+  pcrSelectionMultiSha256 [pcrIndex]
 
 def buildNvReadPublic (nvIndex : UInt32) : ByteArray :=
   push32BE (push32BE (push32BE (push16BE .empty tagNoSessions) 14) ccNvReadPublic) nvIndex
@@ -127,8 +135,42 @@ def parsePcrReadSha256? (rsp : ByteArray) : Option ByteArray :=
         if digCount < 1 || digLen != 32 || dStart + 32 > rsp.size then none
         else some (rsp.extract dStart (dStart + 32))
 
-def buildQuoteSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrIndex : Nat) : ByteArray :=
-  let sel := pcrSelectionSha256 pcrIndex
+def buildPcrExtendSha256 (pcrIndex : Nat) (digest32 : ByteArray) : ByteArray :=
+  let dig := digest32.extract 0 32
+  let body := push32BE .empty pcrIndex.toUInt32
+    ++ pwAuthArea
+    ++ push32BE .empty 1
+    ++ push16BE .empty algSha256
+    ++ dig
+  let total := (10 + body.size).toUInt32
+  push32BE (push32BE (push16BE .empty tagSessions) total) ccPcrExtend ++ body
+
+def buildPcrReadMultiSha256 (pcrs : List Nat) : ByteArray :=
+  let sel := pcrSelectionMultiSha256 pcrs
+  let total := (10 + sel.size).toUInt32
+  push32BE (push32BE (push16BE .empty tagNoSessions) total) ccPcrRead ++ sel
+
+def parsePcrReadMultiSha256? (rsp : ByteArray) : Option (Array ByteArray) := Id.run do
+  if rsp.size < 30 || rd32BE rsp 6 != 0 then return none
+  let selCount := (rd32BE rsp 14).toNat
+  if selCount != 1 || rsp.size < 21 then return none
+  let szSel := rsp[20]!.toNat
+  let digListOff := 21 + szSel
+  if digListOff + 4 > rsp.size then return none
+  let digCount := (rd32BE rsp digListOff).toNat
+  let mut off := digListOff + 4
+  let mut out : Array ByteArray := #[]
+  for _ in [0:digCount] do
+    if off + 2 > rsp.size then return none
+    let digLen := (rd16BE rsp off).toNat
+    off := off + 2
+    if digLen != 32 || off + digLen > rsp.size then return none
+    out := out.push (rsp.extract off (off + 32))
+    off := off + 32
+  return some out
+
+def buildQuoteMultiSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrs : List Nat) : ByteArray :=
+  let sel := pcrSelectionMultiSha256 pcrs
   let body := push32BE .empty akHandle
     ++ pwAuthArea
     ++ push16BE .empty qualifyingData.size.toUInt16
@@ -137,6 +179,9 @@ def buildQuoteSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrIndex 
     ++ sel
   let total := (10 + body.size).toUInt32
   push32BE (push32BE (push16BE .empty tagSessions) total) ccQuote ++ body
+
+def buildQuoteSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrIndex : Nat) : ByteArray :=
+  buildQuoteMultiSha256 akHandle qualifyingData [pcrIndex]
 
 structure QuoteResult where
   quoted : ByteArray
@@ -235,6 +280,15 @@ def nvWrite (nvIndex : UInt32) (data : ByteArray) : IO (Except String Unit) := d
   if rc == 0 then return .ok ()
   else return .error s!"TPM2_NV_Write(0x{hex32 nvIndex}) rc=0x{hex32 rc}"
 
+/-- Extend a SHA-256 PCR digest (32 bytes) under `TPM_RH_NULL` / empty password session. -/
+def pcrExtendSha256 (pcrIndex : Nat) (digest32 : ByteArray) : IO (Except String Unit) := do
+  if digest32.size != 32 then
+    return .error s!"TPM2_PCR_Extend({pcrIndex}) digest must be 32 bytes"
+  let rsp ← Efi.tpmSubmit (buildPcrExtendSha256 pcrIndex digest32)
+  let rc := if rsp.size >= 10 then rd32BE rsp 6 else 0xffffffff
+  if rc == 0 then return .ok ()
+  else return .error s!"TPM2_PCR_Extend({pcrIndex}) rc=0x{hex32 rc}"
+
 /-- Read a single SHA-256 PCR digest (32 bytes). -/
 def pcrReadSha256 (pcrIndex : Nat) : IO (Except String ByteArray) := do
   let rsp ← Efi.tpmSubmit (buildPcrReadSha256 pcrIndex)
@@ -242,12 +296,27 @@ def pcrReadSha256 (pcrIndex : Nat) : IO (Except String ByteArray) := do
   | some d => return .ok d
   | none => return .error s!"TPM2_PCR_Read({pcrIndex}) rc=0x{hex32 (rd32BE rsp 6)}"
 
-/-- Produce a signed `TPM2_Quote` over a single SHA-256 PCR using `akHandle` (`0x81000003`). -/
-def quoteSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrIndex : Nat) :
+/-- Read multiple SHA-256 PCR digests (up to 8 PCRs in a single selection, returned in ascending PCR order). -/
+def pcrReadMultiSha256 (pcrs : List Nat) : IO (Except String (Array ByteArray)) := do
+  let rsp ← Efi.tpmSubmit (buildPcrReadMultiSha256 pcrs)
+  match parsePcrReadMultiSha256? rsp with
+  | some arr =>
+    if arr.size != pcrs.length then
+      return .error s!"TPM2_PCR_Read(multi) returned {arr.size} != expected {pcrs.length}"
+    return .ok arr
+  | none => return .error s!"TPM2_PCR_Read(multi) rc=0x{hex32 (rd32BE rsp 6)}"
+
+/-- Produce a signed `TPM2_Quote` over multiple SHA-256 PCRs using `akHandle` (`0x81000003`). -/
+def quoteMultiSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrs : List Nat) :
     IO (Except String QuoteResult) := do
-  let rsp ← Efi.tpmSubmit (buildQuoteSha256 akHandle qualifyingData pcrIndex)
+  let rsp ← Efi.tpmSubmit (buildQuoteMultiSha256 akHandle qualifyingData pcrs)
   match parseQuoteResponse? rsp with
   | some qr => return .ok qr
   | none => return .error s!"TPM2_Quote(0x{hex32 akHandle}) rc=0x{hex32 (rd32BE rsp 6)}"
+
+/-- Produce a signed `TPM2_Quote` over a single SHA-256 PCR using `akHandle` (`0x81000003`). -/
+def quoteSha256 (akHandle : UInt32) (qualifyingData : ByteArray) (pcrIndex : Nat) :
+    IO (Except String QuoteResult) :=
+  quoteMultiSha256 akHandle qualifyingData [pcrIndex]
 
 end Kernel.Tpm2

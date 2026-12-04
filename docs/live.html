@@ -68,7 +68,7 @@
 
   <h1>The builder on Google Cloud, checked here.</h1>
   <p class="lede">An Ethereum block builder runs in an Intel TDX trust domain on Google Cloud as <strong>one Lean
-    program of 4.0 MB</strong>, with no Linux under it, and bids at four relays. Relays list each bid beside the key
+    program of 4.2 MB</strong>, with no Linux under it, and bids at four relays. Relays list each bid beside the key
     that signed it. This page checks, in your browser and with nothing sent anywhere, the quote in which that
     machine says the key is its own.</p>
 
@@ -114,9 +114,10 @@
       <li><strong>Whether Intel still stands by the platform.</strong> This page does not ask Intel whether
         the processor's microcode and TDX module are current or whether a certificate has been revoked. The
         command below does.</li>
-      <li><strong>That the quote is fresh.</strong> It is from when the guest last told the feeding machine its
-        key, and is no older than the block named above. The guest's port is open to that machine alone, so you
-        cannot ask it yourself.</li>
+      <li><strong>That the quote is fresh.</strong> This page checks the recorded quote, from when the guest
+        last told the feeding machine its key. It is no older than the block named above. To have a fresh quote
+        made over 32 random bytes of your own, through the public door, use <a href="send.html">the send
+        page</a>.</li>
       <li><strong>This page.</strong> It and the two files come from one site. Someone who could change the
         site could change all three, which is the other reason to run the command.</li>
     </ul>

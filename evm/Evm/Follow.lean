@@ -35,7 +35,7 @@ The machine checks that each block follows by the EVM's rules from the state roo
 header. It does not check that the chain is the one validators agreed on: it has no view of that, here
 or anywhere. So whoever feeds it blocks can show it a chain of their own making, as long as every block
 on it is valid. On such a chain a sealed transaction might be built into a block nobody will take, or
-left out; `THREAT_MODEL.md` says what can be learned that way. -/
+left out. What whoever fed it is told of a block with sealed transactions is in `Evm/Send.lean`. -/
 
 open Jaune
 

@@ -309,8 +309,8 @@
     </ol>
     <p class="wide" style="margin-top:16px">Not trusted with the bytes of an encrypted transaction:
       Google as host (apart from its firmware), the cloud's network, and the feeder. The
-      <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">threat model</a> covers at
-      length what they can still do. In short, any of them can starve the guest. The feeder also chooses
+      <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">threat model</a> says
+      what they can still do. In short, any of them can starve the guest. The feeder also chooses
       the rest of every block, names the head it is built on, and supplies the date used to judge the
       relays' certificates.</p>
     <p class="wide">The relays are not in the list above, yet they read everything. The guest posts each
@@ -393,7 +393,7 @@ scripts/build-efi tdx                 # .lake/build/efi/tdx/evm-os/BOOTX64.EFI</
     <p>Written 28 November 2026 and reworded on 3 December. The numbers here come from
       <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">REPORT.md</a>, which has the rest
       and says where each one comes from. If this page and the report differ, the report is right. The
-      weak points are covered at length in
+      weak points are in
       <a href="https://github.com/posix4e/cluck/blob/main/THREAT_MODEL.md">THREAT_MODEL.md</a>, and what
       is done and not done is in <a href="https://github.com/posix4e/cluck/blob/main/TODO.md">TODO.md</a>.
       The builder is one app on <a href="./">cluck</a>, the OS underneath, which has its own page with

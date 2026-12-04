@@ -10,9 +10,11 @@ were counted from the runs' own records for this report and appear nowhere else.
 files on the machine that made them and are not published. The programs that count them are published
 (`evm/builder/tools/`), and so is every key a bid was signed with (under "Check it yourself").
 
-Weak points are covered briefly here. They are covered at length in the part of
-[THREAT_MODEL.md](THREAT_MODEL.md) headed "The EVM service", which is kept as a dated record. Where the
-two differ, the threat model is right. The rest of that file is about the same OS on other machines.
+Weak points are covered briefly here. [THREAT_MODEL.md](THREAT_MODEL.md) is the model in one page: the
+OS first, and the builder as its example. It is about the source, and this report is about the image that
+runs; where they differ on anything else, the threat model is right. The builder's weak points were first
+written down at length, as they were found, in the [long threat model][long] that page replaced. It is
+kept as it last stood, and this report cites it where it has the detail.
 
 ## The claim
 
@@ -225,7 +227,7 @@ On Google Cloud:
 
    Packets, the time and the request for a quote do not go through the firmware. Its timer is stopped
    when the program starts, so its code runs only when called or when the processor raises an
-   exception (`THREAT_MODEL.md` covers each of these). That is on Google's card. On the virtio card of
+   exception (the [long threat model][long] covers each of these). That is on Google's card. On the virtio card of
    your own machine, each notification to the card that there is work for it goes through the firmware
    as well. None of this makes the firmware less trusted: it is in the same address space the whole
    time.
@@ -263,8 +265,11 @@ It takes the header itself on the feeder's word: the guest does not know what th
     before the sealed one sets the state the sealed one runs in. One placed after reads what the sealed
     one changed. The relay's figures say how each fared. A few such blocks over a few slots can show
     which contract the transaction touched and which way and how far it moved a price, which is most
-    of what a trade is hidden for. No ordering rule fixes this (THREAT_MODEL.md has the ones we thought
-    through). None of this probing has been tried here.
+    of what a trade is hidden for. No ordering rule fixes this (the [long threat model][long] has the ones we
+    thought through). None of this probing has been tried here. (In the source, since this was written,
+    a sealed transaction is tried before anything the feeder proposed and is left out if it would fail.
+    The image that runs does neither; `TODO.md` has it. The feeder still chooses what runs after, and
+    what went into the blocks before.)
   - What sealing still keeps from such a feeder: the bytes and the signature, until the block is on
     chain. It also keeps the sender, unless the feeder is asked for the proofs, because the sender's
     account is then one of those it is asked to prove. And the transaction can't be changed, or built
@@ -339,7 +344,7 @@ Nothing kept is taken on trust. A node or a code is looked up by its hash, just 
 is. The headers are checked to form a chain when they are given, and kept as checked. A signer is used
 only for the exact signature it was recovered from. What does change is that a block now depends on the
 requests before it as well as its own, and all of them come from the feeder.
-[THREAT_MODEL.md](THREAT_MODEL.md) has the rest.
+The [long threat model][long] has the rest.
 
 **What the feeder does today.** None of this is in the image, and all of it shapes the numbers.
 
@@ -375,7 +380,7 @@ the builder key `0x96b099d9…928e3604`, the key in the table under "Check it yo
 named in the running guest's quote.
 
 It was taken because it was paid for, like the three before it. The owner told the feeder to add
-0.01 ETH to the bids for five slots (the button `THREAT_MODEL.md` describes), and the first of the
+0.01 ETH to the bids for five slots (the button the [long threat model][long] describes), and the first of the
 five was taken. The bid was 0.01176 ETH, of which 0.01 was that payment. The payment is the block's
 first transaction, signed by the feeder with the test wallet's key and proposed with the rest from the
 public mempool. The guest signs no payments and can't tell one from any other transaction. Without the
@@ -490,7 +495,7 @@ win:
     was an earlier one. 89 slots (1.2%) had a block past half the gas limit, which the guest builds
     from scratch each round, and those had six rounds at the median.
   - No proposer took a block, and nothing was paid for one. (The feeder can add a payment to the
-    proposer to a slot's blocks when its owner tells it to, as `THREAT_MODEL.md` says. From 15:52 it
+    proposer to a slot's blocks when its owner tells it to, as the [long threat model][long] says. From 15:52 it
     ran with that ability, and was not told to use it.)
 - **Before it went there, 1,000 slots on our own machine**, in a TDX VM against the test relay, from
   20:19 to 23:39 UTC on the 26th. This was the image's twin for that relay: the same code except for
@@ -838,7 +843,7 @@ The guest takes the address 10.0.2.15 with its gateway at 10.0.2.1. So it needs 
 10.0.2.0/24, a public address, and a firewall rule that lets the feeder reach TCP 5005. The comment at
 the top of the script says how to supply each. A project's `default` network there also lets anyone
 reach every machine by ICMP and on TCP 22 and 3389, and a second rule has to close that
-(`THREAT_MODEL.md` says what was open here, and until when). Given a network tag in `SILO_GCE_TAGS` and
+(the [long threat model][long] says what was open here, and until when). Given a network tag in `SILO_GCE_TAGS` and
 the feeder's address as a range in `SILO_GCE_FROM` (203.0.113.7/32), the script creates both rules
 (`../scripts/gce-wall`) and lists every rule that can still let something reach the machine.
 
@@ -989,7 +994,7 @@ away, bidding at four relays with nothing paid for a win:
   would then be run on a value the state does not have. The result would be an invalid block, with a
   bid on it. We know of no such block. Each one counted above as valid was judged by a node after it
   was built, and a relay that checks blocks would refuse one. It is fixed in the source and tested
-  there ([THREAT_MODEL.md](THREAT_MODEL.md) has the full account), and the image that has been running
+  there (the [long threat model][long] has the full account), and the image that has been running
   since 23:53 UTC on the 26th has the fix.
 - **Two hours on one image, looked at closely** (the third of the eight there have been; from 04:28 UTC
   on the 25th, 600 slots). 3,172 blocks were built and 3,102 sent. Of the 70 not sent, 42 were for
@@ -1122,6 +1127,7 @@ the same except for the list of relays and their certificate roots.
 - Three runs of 1,000 slots on earlier images: two with a block for every slot, one with 998.
 
 [bn]: https://buildernet.org/blog/2025/04/28/buildernet-v1.3
+[long]: https://github.com/posix4e/cluck/blob/54fffa1a0c5495dd11eb9cd72d6172de03e84e8f/THREAT_MODEL.md
 [bn-now]: https://buildernet.org/docs
 [bn16]: https://buildernet.org/blog/2025/12/02/buildernet-v1.6
 [jaune]: https://github.com/skbaek/jaune

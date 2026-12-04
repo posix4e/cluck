@@ -38,8 +38,10 @@ whether its block was the one the chain took, and a transaction already in the c
 the next time, because its number has been used.
 
 Where it is tried, it is tried before anything the request for the block proposed, whatever order that
-request asks for (`Build.inOrder`). So nothing chosen by whoever asks for blocks runs before it in a block
-of this machine's. Whoever asks for blocks still chooses what runs after it, and what went into the
+request asks for (`Build.inOrder`), and it goes in only if what it runs succeeds
+(`Fast.Allowance.mustSucceed`). So nothing chosen by whoever asks for blocks runs before it in a block of
+this machine's, and a transaction that would fail is left out of that block, pays nothing, and is tried
+again in the next. Whoever asks for blocks still chooses what runs after it, and what went into the
 blocks before.
 
 The slot is the sender's protection against a carrier that keeps a transaction back and has it built

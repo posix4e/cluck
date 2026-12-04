@@ -18,7 +18,8 @@ header as the template and the transactions as what is proposed.
   a system call; 6 or 7 otherwise), or a block that `Evm.Stateless` accepts with the whole witness: with
   less to go on it may build a smaller block, never a wrong one.
 - **A transaction the machine added.** One marked as added by the machine and not by the request's sender
-  is tried first, wherever it was listed and whatever it pays (`Build.inOrder`).
+  is tried first, wherever it was listed and whatever it pays, and is left out if what it runs fails
+  (`Build.inOrder`, `Fast.Allowance.mustSucceed`).
 
     .lake/build/bin/build-test             (from evm/: the three fixtures in fixtures/stateless/)
     .lake/build/bin/build-test write       (the same, and fixtures/build/ made again from them: a request
@@ -80,6 +81,61 @@ def one (engine : Bool) (name : String) (bytes : ByteArray) (shorten : Bool) (ta
       tally ← tally.expect s!"{name}: the request as bytes is answered differently"
         (reply == again.encode && reply.size > 100 && reply.extract 1 33 == Trie.wordBytes hash)
     | none => tally ← tally.expect s!"{name}: the request has no encoding" false
+    -- A transaction the machine added itself is tried first, whatever order the request asks for
+    -- (`Build.inOrder`), and goes in only if what it runs succeeds (`Fast.Allowance.mustSucceed`).
+    --
+    -- Whether the block's first transaction fails is known here without running it, where the block
+    -- has one transaction: the header's root of receipts is then that of one failed receipt for all
+    -- the block's gas, of some kind of transaction, or it is not.
+    if engine && count > 0 then
+      let failed (kind : Nat) : Fast.Receipt :=
+        { kind := kind.toUInt8, success := false, cumulativeGas := template.header.gasUsed.toUInt64, logs := #[] }
+      let fails : Option Bool := if count != 1 then none else
+        some ((List.range 5).any fun kind => (Bridge.receiptsRootAndBloom #[failed kind]).1 == template.header.receiptsRoot)
+      -- The block's first transaction listed last and marked as the machine's. As given, the order
+      -- tried is then the block's own again: either the block built is the block the request holds,
+      -- or that transaction is one that fails and is nowhere in a block the checker accepts. By what
+      -- each pays, it is first or nowhere, in a block the checker accepts.
+      let moved : Block := { template with transactions := template.transactions.drop 1 ++ template.transactions.take 1 }
+      let asked (rule : Nat) : Build.Request :=
+        { witness := { witness with block := moved.toRlpItem.toBytes.toByteArray }, rule, gasCap := limit, engine,
+          fromSender := count - 1 }
+      let first (b : Build.Built) : Bool := b.included.head? == some (count - 1)
+      let nowhere (b : Build.Built) : Bool := !b.included.contains (count - 1) && accepted witness moved b
+      match (Build.run (asked 0)).built, (Build.run (asked 1)).built with
+      | some given, some byRule =>
+        tally ← tally.expect s!"{name}: a transaction the machine added, as given, is neither first in the block the \
+          request holds nor left out of a block the checker accepts"
+          ((fails != some true && first given && given.hash == hash) || (fails != some false && nowhere given))
+        tally ← tally.expect s!"{name}: a transaction the machine added, by what each pays, is neither first nor left \
+          out, or the block is not one the checker accepts"
+          ((fails != some true && first byRule && accepted witness moved byRule) || (fails != some false && nowhere byRule))
+        let how := if first given then "went in first" else "was left out, as one that fails"
+        IO.println s!"{name}: the transaction the machine added {how}"
+      | _, _ => tally ← tally.expect s!"{name}: with a transaction the machine added, nothing was built" false
+      -- The block's transactions as they are, and after them its first once more, that copy marked as
+      -- the machine's. The copy is tried before the first itself. Where it succeeds it is the one that
+      -- goes in, and the first, its number used, is rejected; where it fails it is left out and the
+      -- first goes in failed, as the chain has it. Either way the block is the block the request
+      -- holds. Tried in the order listed, it would be the first that went in every time.
+      let twice : Block := { template with transactions := template.transactions ++ template.transactions.take 1 }
+      let again (rule : Nat) : Build.Request :=
+        { witness := { witness with block := twice.toRlpItem.toBytes.toByteArray }, rule, gasCap := limit, engine,
+          fromSender := count }
+      let theCopy : List Nat := count :: (List.range count).drop 1
+      let theFirst : List Nat := List.range count
+      match (Build.run (again 0)).built with
+      | some b =>
+        tally ← tally.expect s!"{name}: with the first transaction proposed again by the machine, the block is another, \
+          or the wrong one of the two went in: {b.included}"
+          (b.hash == hash && ((fails != some true && b.included == theCopy) || (fails != some false && b.included == theFirst)))
+      | none => tally ← tally.expect s!"{name}: with the first transaction proposed again by the machine, nothing was built" false
+      if count == 1 then
+        match (Build.run (again 1)).built with
+        | some b =>
+          tally ← tally.expect s!"{name}: the same by what each pays, and the wrong one of the two went in: {b.included}"
+            ((fails != some true && b.included == theCopy) || (fails != some false && b.included == theFirst))
+        | none => tally ← tally.expect s!"{name}: the same by what each pays, and nothing was built" false
     -- Read with what was sent before (`Build.Kept`). The same answer when everything is given and
     -- nothing was kept; when nothing is given and everything was kept; and with only the newest header
     -- given. No block once what was kept is forgotten, or has passed its limit.
@@ -510,9 +566,69 @@ def worldChecks (tally : Tally) : IO Tally := do
       && slot.value.isZero && !account.present
       && world.accounts.contains known && kept.value == Fast.Word.ofNat 9)
 
+/-- A transaction wanted only if it succeeds (`Fast.Allowance.mustSucceed`), which is what a machine asks
+of one it adds to a block itself. A call of code that does nothing but revert: asked for as any
+transaction is, it goes in failed, has paid for its gas and used its nonce; wanted only if it succeeds, it
+is refused, and the world holds of its sender and of the fee recipient what it held before. A call that
+succeeds goes in the same either way. -/
+def wantedOnlyIfItSucceeds (tally : Tally) : IO Tally := do
+  let sender : Fast.Word := Fast.Word.ofNat 0x1111
+  let reverts : Fast.Word := Fast.Word.ofNat 0x2222
+  let quiet : Fast.Word := Fast.Word.ofNat 0x3333
+  let recipient : Fast.Word := Fast.Word.ofNat 0x4444
+  -- PUSH1 0, PUSH1 0, REVERT.
+  let code : ByteArray := ⟨#[0x60, 0x00, 0x60, 0x00, 0xfd]⟩
+  let codeHash := Fast.keccak code
+  let had : Fast.Word := Fast.Word.ofNat 1000000000000000000
+  let backing : Fast.Backing :=
+    { account := fun a =>
+        if a == sender then
+          .found { nonce := 5, balance := had, codeHash := Fast.emptyCodeHash, storageEmpty := true, storage := Fast.Word.zero }
+        else if a == reverts then
+          .found { nonce := 1, balance := Fast.Word.zero, codeHash, storageEmpty := true, storage := Fast.Word.zero }
+        else .absent
+      slot := fun _ _ => .absent
+      code := fun hash => if hash == codeHash then some code else none }
+  let blk : Fast.BlockEnv :=
+    { coinbase := recipient, number := 1, timestamp := 1, gasLimit := 30000000, prevRandao := Fast.Word.zero,
+      baseFee := Fast.Word.ofNat 7, blobBaseFee := Fast.Word.ofNat 1, chainId := 1,
+      blockHash := fun _ => Fast.Word.zero, osaka := false }
+  let host : Fast.Host := { isPrecompile := fun _ => false, precompile := fun _ _ _ => ⟨false, 0, ByteArray.empty⟩ }
+  let tx (callee : Fast.Word) : Fast.Tx :=
+    { kind := 2, sender, callee := some callee, nonce := 5, gasLimit := 100000, value := Fast.Word.zero,
+      input := ByteArray.empty, maxFee := Fast.Word.ofNat 100, maxPriorityFee := Fast.Word.ofNat 2, accessList := #[],
+      blobHashes := #[], maxBlobFee := Fast.Word.zero, authorizations := #[] }
+  let run (callee : Fast.Word) (mustSucceed : Bool) :=
+    Fast.process blk host { gas := 30000000, blobs := 0, blobsPerTx := 0, alwaysWarm := #[], mustSucceed } (tx callee)
+      ByteArray.empty (Fast.World.new backing)
+  -- What a world holds of the sender, its nonce and its balance, and of the fee recipient, its balance.
+  let held (world : Fast.World) : UInt64 × Fast.Word × Fast.Word :=
+    let (world, payer) := world.account sender
+    let (_, paid) := world.account recipient
+    (payer.nonce, payer.balance, paid.balance)
+  let mut tally := tally
+  tally ← tally.expect "a transaction that fails, asked for as any is, is not in the block failed, paid for and its nonce used"
+    (match run reverts false with
+     | .ok (world, _, receipt) =>
+       let (nonce, balance, paid) := held world
+       !receipt.success && nonce == 6 && balance.toNat < had.toNat && !paid.isZero
+     | .error _ => false)
+  tally ← tally.expect "a transaction that fails, wanted only if it succeeds, is not refused with everything as it was"
+    (match run reverts true with
+     | .ok _ => false
+     | .error (_, world, _) =>
+       let (nonce, balance, paid) := held world
+       !world.missing && nonce == 5 && balance == had && paid.isZero)
+  tally.expect "a transaction that succeeds does not go in the same whether or not it is wanted only if it succeeds"
+    (match run quiet false, run quiet true with
+     | .ok (asAny, _, a), .ok (wanted, _, b) =>
+       a.success && b.success && a.cumulativeGas == b.cumulativeGas && held asAny == held wanted
+     | _, _ => false)
+
 def main (args : List String) : IO UInt32 := do
   let mut tally : Tally := {}
   tally ← worldChecks tally
+  tally ← wantedOnlyIfItSucceeds tally
   tally ← sealedFor tally
   tally ← ordered tally
   tally ← addedFirst tally

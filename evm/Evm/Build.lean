@@ -51,6 +51,11 @@ The rule and the tips of the request's own transactions are both the sender's to
 put one of its transactions ahead of one it was not shown: nothing of the sender's choosing runs before an
 added transaction in the block. Among themselves the added ones are in the rule's order.
 
+An added transaction is also left out when what it runs fails (`Fast.Allowance.mustSucceed`). A failed
+transaction among the request's own goes in and pays, as the chain has it. One the machine added was
+sent to do something, by somebody who cannot see how the block stands: it is undone whole, pays nothing,
+and keeps its nonce for another block.
+
 ## The response
 
     1    status: 0 a block was built. Otherwise none was, and nothing follows but 32 bytes that are
@@ -790,7 +795,7 @@ def FastJob.step : FastJob → FastJob
           let ⟨world, stack, receipts, gasUsed, blobs, requests⟩ := out
           let allowed : Fast.Allowance :=
             { gas := blk.gasLimit - gasUsed, blobs := body.maxBlobs - blobs, blobsPerTx := body.blobsPerTx,
-              alwaysWarm := body.precompiles, work := body.work }
+              alwaysWarm := body.precompiles, work := body.work, mustSucceed := c.added }
           match Fast.process blk host allowed tx stack world with
           | .error (why, world, stack) =>
             -- A marked world is the witness not answering. The transaction is undone already; the mark is

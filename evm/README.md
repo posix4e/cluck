@@ -12,7 +12,8 @@ travels in it.
 
 It is an experiment, in a package of its own. The OS does not depend on it, no image the OS releases holds
 it, and continuous integration does not build it. What has been run and what it showed is in
-[../TODO.md](../TODO.md); what it adds to the threat model is in [../THREAT_MODEL.md](../THREAT_MODEL.md).
+[../TODO.md](../TODO.md); what it adds to the threat model is the example at the end of
+[../THREAT_MODEL.md](../THREAT_MODEL.md).
 
 ## Layout
 
@@ -213,8 +214,10 @@ node demo/test-built.mjs /data/eth/shadow/attested N # a block builder/shadow ke
 A visitor picks a fixture and whether to send it as it is, with a wrong state root in its last block, or
 with a wrong balance in its starting state. The page chooses the 32 bytes, and checks the quote that comes
 back itself: Intel's signatures from the quote to Intel's SGX root key, and that REPORTDATA is the hash of
-what it sent and of the answer it shows. What that check leaves out is in
-[../THREAT_MODEL.md](../THREAT_MODEL.md). The server is on the host and is not trusted by the page; it sends
+what it sent and of the answer it shows. What that check leaves out: it fetches neither Intel's TCB
+information nor revocation lists, so it accepts a quote from a processor whose firmware Intel no longer
+considers current, and it is served by the host it is checking. `../scripts/tdx-standing` checks both from
+a command line. The server is on the host and is not trusted by the page; it sends
 the guest only the fixtures, never a visitor's bytes. Putting it on a network is the operator's decision
 and is done in front of it, with a reverse proxy that speaks HTTPS, which the browser's cryptography
 requires anywhere but on loopback.
@@ -291,7 +294,7 @@ reads. `stateless-why` says what the answer was and, when the witness fell short
 is still catching up does not hang from the parent's state root and gets no verdict.
 
 The service does not trust the witness. What it relies on, and what its answer means, is at the top of
-`Evm/Stateless.lean` and in [../THREAT_MODEL.md](../THREAT_MODEL.md).
+`Evm/Stateless.lean`.
 
 ## The branch of Jaune
 

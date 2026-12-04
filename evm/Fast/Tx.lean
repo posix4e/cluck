@@ -98,13 +98,20 @@ structure Allowance where
   (`Host.work`). A block being judged has no limit: its transactions are in it. One being built can
   leave a transaction out, and has to when the transaction would keep it past its time. -/
   work : UInt64 := 0xffffffffffffffff
+  /-- Whether the transaction is wanted only if what it runs succeeds. A block being judged has its
+  transactions in it, failed or not, and so has a block being built of what somebody proposed for it. A
+  transaction a machine adds to a block itself, for a sender who is not there to see it fail, is wanted
+  only if it does what it was sent to do (`Evm/Build.lean`). -/
+  mustSucceed : Bool := false
 
 /-- A transaction run. An error is the transaction being one the block may not hold, in which case nothing
 was changed and the world and the stack come back with the reason; otherwise the world after it, the stack
 given back, and its receipt (with `cumulativeGas` holding only this transaction's gas, for the caller to
 add up). A transaction that read what the world could not get a proven answer for is an error too, with
 the world put back as it was before the transaction and still marked. So is one that asked more work of
-precompiled contracts than `allowed.work`, with the world put back and no mark left. -/
+precompiled contracts than `allowed.work`, with the world put back and no mark left; and so is one that
+failed where `allowed.mustSucceed` says it is wanted only if it succeeds, with the world put back, what it
+paid and its nonce with the rest. -/
 def process (blk : @& BlockEnv) (host : @& Host) (allowed : @& Allowance) (tx : @& Tx) (stack : ByteArray) (world : World) :
     Except (String × World × ByteArray) (World × ByteArray × Receipt) :=
   let (intrinsic, floor) := intrinsicGas tx
@@ -131,7 +138,8 @@ def process (blk : @& BlockEnv) (host : @& Host) (allowed : @& Allowance) (tx : 
   let blobGas := (gasPerBlob * blobs).toNat
   if sender.balance.toNat < tx.gasLimit.toNat * maxFee + tx.value.toNat + blobGas * tx.maxBlobFee.toNat then
     .error ("a sender who cannot pay for it", world, stack) else
-  -- From here on the transaction is in the block whatever happens to what it runs.
+  -- From here on the transaction is in the block whatever happens to what it runs, but for the three
+  -- cases at the end, in each of which all of it is undone.
   let world := world.debit tx.sender (Word.ofNat (tx.gasLimit.toNat * price + blobGas * blk.blobBaseFee.toNat))
   let world := world.setNonce tx.sender (tx.nonce + 1)
   let (world, _) := world.warm tx.sender
@@ -200,6 +208,10 @@ def process (blk : @& BlockEnv) (host : @& Host) (allowed : @& Allowance) (tx : 
   if world.missing then .error ("it read what the witness does not prove", (world.revert begun).rested, out.stack) else
   if world.overworked then
     .error ("it asked more work of precompiled contracts than a transaction is given", (world.revert begun).rested, out.stack) else
+  -- One wanted only if it succeeds, and it did not: undone like the two above, so that it has paid
+  -- nothing and its nonce is still to be used.
+  if allowed.mustSucceed && !success then
+    .error ("it would fail, and is wanted only if it succeeds", (world.revert begun).rested, out.stack) else
   let receipt : Receipt := { kind := tx.kind, success, cumulativeGas := used, logs := world.logs }
   .ok (world.endTransaction.rested, out.stack, receipt)
 

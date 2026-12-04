@@ -3,6 +3,10 @@
 What is done and what is left, in the order it has to happen. "Done" means it runs and something checks it;
 where that something is only an emulator, the line says so.
 
+Entries here that send the reader to `THREAT_MODEL.md` for the detail of something were written when that
+file was a long dated record. It is one page now, and the record is kept
+[as it last stood](https://github.com/posix4e/cluck/blob/54fffa1a0c5495dd11eb9cd72d6172de03e84e8f/THREAT_MODEL.md).
+
 ## Intel TDX Ethernet guest
 
 On 2026-11-18 the TDX EFI image booted on Intel hardware under Linux
@@ -3168,6 +3172,26 @@ times, and the block from the relay. Six stages:
     state, by transactions of its own before and after it, and no rule of order in the guest stops
     it. Closing the last thing on the list above, how long a block takes to build, was begun on this
     and dropped: the relays' lists say more than the time does. Not tried, reasoned.
+
+- [x] **A sealed transaction is tried first, and left out if it would fail**, 2026-12-04, in the source
+  and its tests and in no image yet. What a sender is promised was set against what a private endpoint
+  such as Flashbots Protect promises (`THREAT_MODEL.md`, the example at its end), and two things were
+  short of it. Where a sealed transaction went in a block was up to whoever asked for the block, by the
+  rule it named and by what its own transactions paid; the machine's transactions are now tried before
+  everything the request proposed, under either rule (`Build.inOrder`). And one that failed went in and
+  paid; it is now undone whole and left out, and tried again in the next block
+  (`Fast.Allowance.mustSucceed`).
+  - Run, as processes: `build-test` (934 checks; with the first rule taken out 11 of them fail, with the
+    second 4), `bls-test`, `evm-test`, `fast-word-test`, `fast-op-test`, `trie-test`, `stateless-test`,
+    `bn254-test`.
+  - Not run: an image, a trust domain, `builder/shadow --sealed` or `--proofs`. The image on Compute
+    Engine is an earlier one and has neither rule, and `REPORT.md` describes that image.
+  - What it does not do: stop whoever asks for blocks from working out what a sealed transaction did,
+    from what it has run after it and what the relays list, and acting on that in a later block. That
+    is trusted of the operator, as it is of any builder's. The paragraph above stands.
+- [ ] Build the images with both rules, run `builder/shadow --sealed` and `--proofs` on them in a trust
+  domain, and put one on Compute Engine. Then `REPORT.md` and the site say what a sealed transaction is
+  promised there.
 
 - [x] **Building all through the slot**, 2026-11-22, in shadow against the stand-in. Until now a slot
   got one block, built when the parent arrived: the moment the pool has just been emptied, nine

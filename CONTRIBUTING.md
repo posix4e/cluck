@@ -45,8 +45,10 @@ was got wrong once.
 ## Documents
 
 - **Status goes in `TODO.md`**, not in a README. A README says what something is and how to use it.
-- **`THREAT_MODEL.md` changes with the code.** A change that adds an input, a device, a secret or a piece of
-  C says there what it exposes and what stands in the way, in the same commit.
+- **`THREAT_MODEL.md` is one page, and changes when the model does**: something new to protect, a new
+  party, a new way in for bytes, something newly trusted, or a row's status, in the same commit as the code.
+  What one function or driver exposes, and what stands in the way, goes in the comment at the top of its
+  file. Every such change once wrote a paragraph in that file, and it grew past what anybody reads.
 - Comments say why, in plain words, for a reader who was not there.
 
 ## Continuous integration
@@ -70,7 +72,8 @@ was got wrong once.
   that came from the parent instance.
 - **Nothing the parent runs goes into the enclave.** No Linux, no C library, no library of someone else's
   for parsing or cryptography. The enclave and the machine beside it must not be breakable by the same flaw
-  (THREAT_MODEL.md, "One flaw is not enough"), so a new dependency in the image needs its case made there.
+  (THREAT_MODEL.md, rule 2, "One flaw is not enough"), so a new dependency in the image needs its case made
+  there.
 - **Proofs stay out of what runs.** A file of proofs is imported by other proofs, never by code that ends up in an
   image: importing one links Lean's own tooling into the enclave. What a theorem assumes is a hypothesis in
   its statement, and the documents that cite it say so.

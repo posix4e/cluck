@@ -15,9 +15,9 @@
 # The second is not there for tidiness. A project's `default` network comes with rules that let anyone
 # reach every machine by ICMP and on TCP 22 and 3389, and a project may have more of its own: without it
 # the guest answers pings from anywhere and reads the header of every packet sent to those ports
-# (THREAT_MODEL.md says what was open on the builder's guest, and until when). A rule with a lower number
-# is asked first, so anything that is to reach these machines has to be numbered under 900
-# (scripts/gce-door makes such a rule for the door).
+# (the builder's guest did, for its first day and a half on a public address, until 2026-11-25 18:30
+# UTC). A rule with a lower number is asked first, so anything that is to reach these machines has to be
+# numbered under 900 (scripts/gce-door makes such a rule for the door).
 #
 # A rule of either name that is already there is left as it is; if TAG-from-home lets in some other range
 # than FROM, this says so and fails. What it shows at the end is every rule of the network that applies

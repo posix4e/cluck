@@ -45,6 +45,17 @@ Whoever sends the request still decides what is proposed and what the witness pr
 transaction out by not proposing it or by leaving its signer's account unproven. The order among those
 that go in is not theirs to choose under rule 1.
 
+Transactions the machine adds to a request itself (`Evm/Bid.lean`: those sealed to it, which the request's
+sender has not seen) are tried first, before anything the request proposed, under either rule (`inOrder`).
+The rule and the tips of the request's own transactions are both the sender's to choose, and neither may
+put one of its transactions ahead of one it was not shown: nothing of the sender's choosing runs before an
+added transaction in the block. Among themselves the added ones are in the rule's order.
+
+An added transaction is also left out when what it runs fails (`Fast.Allowance.mustSucceed`). A failed
+transaction among the request's own goes in and pays, as the chain has it. One the machine added was
+sent to do something, by somebody who cannot see how the block stands: it is undone whole, pays nothing,
+and keeps its nonce for another block.
+
 ## The response
 
     1    status: 0 a block was built. Otherwise none was, and nothing follows but 32 bytes that are
@@ -334,6 +345,9 @@ structure Candidate where
   tx : Transaction
   sender : Address
   tip : Nat
+  /-- Whether the machine added it to the request itself (`Request.fromSender`), and not the request's
+  sender. -/
+  added : Bool := false
 
 /-- The order of rule 1. Each signer's transactions are taken lowest nonce first; of the transactions at
 the front of their signers' queues, the one paying most goes next, the earlier proposed if two pay the
@@ -366,6 +380,18 @@ def byTip (waiting : List Candidate) : Array Candidate := Id.run do
       if n != 0 && n != taken && c.sender == front.sender then
         before := before.set! i (n - 1)
   return out
+
+/-- The order the proposed transactions are tried in. Those the machine added itself go first, before
+anything the request proposed, whatever the rule: whoever sent the request chose the rule and what its own
+transactions pay, and by neither may it put one of them ahead of a transaction it was not shown. Each of
+the two parts is in the rule's order: as given under rule 0, `byTip` under any other.
+
+An added transaction whose signer also has one among the request's own goes before it whatever their
+numbers; if that leaves its number out of turn it is rejected this time like any other out of turn. -/
+def inOrder (rule : Nat) (proposed : List Candidate) : List Candidate :=
+  let (added, own) := proposed.partition (·.added)
+  let part (waiting : List Candidate) : List Candidate := if rule == 0 then waiting else (byTip waiting).toList
+  part added ++ part own
 
 /-- What has been read so far and shown to be in the witness, so that each transaction is asked only
 about what it read that nothing before it did. -/
@@ -685,12 +711,11 @@ def openTemplate (r : Request) (fork : Fork) (parent : Header) (chain : BlockCha
         | some (hash, signer) =>
           let signers := if theirs then signers.insert hash signer else signers
           let sender := signer.sender
-          if r.rule == 0 then (proposed.push { place, tx, sender, tip := 0 }, signers)
+          if r.rule == 0 then (proposed.push { place, tx, sender, tip := 0, added := !theirs }, signers)
           else match tip fee tx with
-            | some t => (proposed.push { place, tx, sender, tip := t }, signers)
+            | some t => (proposed.push { place, tx, sender, tip := t, added := !theirs }, signers)
             | none => (proposed, signers)
-  let proposed := proposed.toList
-  pure (blank, if r.rule == 0 then proposed else (byTip proposed).toList, signers)
+  pure (blank, inOrder r.rule proposed.toList, signers)
 
 /-- Everything before the first transaction: the witness checked, the template checked against the parent,
 the two system calls that open a block, and the proposed transactions in the order they will be tried. -/
@@ -770,7 +795,7 @@ def FastJob.step : FastJob → FastJob
           let ⟨world, stack, receipts, gasUsed, blobs, requests⟩ := out
           let allowed : Fast.Allowance :=
             { gas := blk.gasLimit - gasUsed, blobs := body.maxBlobs - blobs, blobsPerTx := body.blobsPerTx,
-              alwaysWarm := body.precompiles, work := body.work }
+              alwaysWarm := body.precompiles, work := body.work, mustSucceed := c.added }
           match Fast.process blk host allowed tx stack world with
           | .error (why, world, stack) =>
             -- A marked world is the witness not answering. The transaction is undone already; the mark is

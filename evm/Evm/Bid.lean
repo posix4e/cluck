@@ -174,7 +174,8 @@ structure Outcome where
 
 /-- Transactions the machine adds to those a request proposes, which the request's sender has not seen. -/
 structure Extra where
-  /-- Each as it goes on the wire, in the order they are to be proposed after the request's own. -/
+  /-- Each as it goes on the wire. In the list of what is proposed they take the places after the
+  request's own, and they are tried before all of those (`Build.inOrder`). -/
   wires : Array ByteArray := #[]
   /-- How many of the first of them may have what the witness lacked for them said in the answer: those
   that came with no proofs of their own. Of the rest nothing is said. -/
@@ -188,10 +189,11 @@ transaction whether the time allowed has run out (`Build.Stage.finishWith`); who
 it. Whatever it says, what comes back is a whole block and a bid for that block.
 
 `added`, given the hash of the block built on, is transactions the request's sender did not propose and
-is not shown: they are tried with the rest, by the fast engine's builder only (Jaune's wants to be told
-beforehand everything a transaction will read, and nobody can say that of a transaction they have not
-seen). The response tells the sender nothing of them but, in the places of those that went in, numbers
-past the end of what it proposed. If the block cannot be built with them in it, whatever the reason, it
+is not shown: they are tried before the rest (`Build.inOrder`), by the fast engine's builder only (Jaune's
+wants to be told beforehand everything a transaction will read, and nobody can say that of a transaction
+they have not seen). The response tells the sender nothing of them but, in the places of those that went
+in, numbers past the end of what it proposed; a machine that sends its blocks to relays hands back not
+even that (`Send.hidden`). If the block cannot be built with them in it, whatever the reason, it
 is built again without them, and the reason is not said: a block must not fail, or name a node of the
 state, because of a transaction the sender is not to know about.
 
@@ -220,7 +222,8 @@ def buildWith {m : Type → Type} [Monad m] (over : m Bool) (key : Key) (input :
     -- A request that allows a time is built against a clock, and no transaction in it may ask more of
     -- precompiled contracts than `Build.txWork`; with no time allowed the answer depends on the request alone.
     let request := if allowed input == 0 then request else { request with work := Build.txWork }
-    -- The block the request proposed, with the added transactions after its own.
+    -- The block the request proposed, with the added transactions listed after its own. Where they
+    -- stand in the list is not where they go in the block: they are tried first (`Build.inOrder`).
     let own := (Submit.proposed? request.witness.block).getD 0
     let parent := match request.witness.headers.getLast? with
       | some header => Trie.wordBytes (Trie.hashOf header)

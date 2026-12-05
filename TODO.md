@@ -2406,6 +2406,28 @@ by the guest itself.
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network
     for a test machine beside the running one (`silo-test2`, its subnet and its rule), a few
     images and their disk files remain, which cost cents a month.
+  - **The node, the beacon node and the feeder run in a virtual machine of their own since
+    2026-12-05**: an ordinary VM on the feeding machine (24 processors, 64 GB, the node's data on
+    a disk of its own), so that the machine itself runs nothing of the builder's. The guest on
+    Compute Engine was not touched and its key is the same. Bidding stopped twice for it: from
+    19:54:16 to 20:09:47 UTC while the node's data was copied, and from 20:30:59 to 20:37:35 UTC
+    when programs in the VM began to crash. The VM had been shown the processor as the machine
+    has it, shadow stacks included (`migratable='off'` in libvirt), and from 20:30:59 every
+    program that ran on one of its 24 processors faulted on its shadow stack. With that feature
+    hidden (`migratable='on'`) it has not happened again. Why that one processor began to fault
+    was not found.
+    The feeder was then slower there: 19 rounds a slot at the median against 27 on the machine
+    itself, and 0.22 s of each round its own against 0.13 s. The node answered as fast in both,
+    the network was the same, and so was `bid-verify`. `builder/shadow` hashes with Python's
+    `Cryptodome` when it is installed and otherwise starts `openssl` once for every hash; the
+    machine had the package (`python3-pycryptodome`) and the VM did not. Found by running the
+    feeder against `evm-serve-min` in both places over the same 14 slots and noting every 10 ms
+    where each was: 14.5 s in those `openssl` processes in the VM and none on the machine. With
+    the package, the first 50 slots: 23.5 rounds a slot, 0.14 s of each round the feeder's own
+    (0.21 s for the slowest tenth; the machine had 0.13 s and 0.20 s). `REPORT.md` now names the
+    package where it says how to feed. For the comparison the feed ran on the machine itself
+    again from 22:06 to 22:26 UTC, with seconds between. Not done: the old copies of the node's
+    data on the machine are still there, as the way back.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's
     `default` network has Google's own rules for ICMP and TCP 22 and 3389 from anywhere, and
     one of this project's for 8080; the running guest answered pings and refused those ports to

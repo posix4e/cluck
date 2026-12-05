@@ -854,7 +854,9 @@ the feeder's address as a range in `SILO_GCE_FROM` (203.0.113.7/32), the script 
 **Feed it.** You need a synced reth with the `txpool`, `flashbots` and `debug` APIs and the patch in
 `evm/builder/reth-state-witness.patch` (made for reth 2.11.0; the comment at its top says how to build),
 and a beacon node. The feed looks for them at `SHADOW_RPC` and `SHADOW_BEACON`, which default to
-`http://127.0.0.1:8545` and `http://127.0.0.1:5052`:
+`http://127.0.0.1:8545` and `http://127.0.0.1:5052`. The feeder is Python 3, and it should have the
+`Cryptodome` module (`python3-pycryptodome` on Ubuntu). Without it the feeder starts `openssl` once
+for every hash, and when ours ran that way it got through about a quarter fewer rounds in a slot:
 
     builder/feed ADDRESS DIR --hold       # ADDRESS is the guest's, HOST[:PORT]. It builds every slot
                                           # and posts nothing; without --hold it bids

@@ -64,8 +64,8 @@ Four things it is not:
 
 - **It is not a competitive builder.** It sees only the public mempool. At the median its blocks were
   worth 18% to 45% of the winning ones, and as little as 4.5% when summed (twelve measurements,
-  below). A proposer has taken one of its blocks with nothing paid for it, out of some
-  29,650 slots it bid in, and that block was not the best bid for its slot (under "What it does").
+  below). Proposers have taken two of its blocks with nothing paid for them, out of some
+  65,400 slots it bid in, and neither was the best bid for its slot (under "What it does").
 - **It protects nothing private yet.** The running instance holds a key for signing bids, which
   protects no money. Anybody has been able to send it a sealed transaction since 2026-11-25, through a
   door described below, but nobody outside the project has.
@@ -416,6 +416,23 @@ So a block from this builder can be taken on its bid alone, with nobody paying f
 mean the builder competes. It is one slot out of the 29,650 this image had bid in by then. What its
 blocks are worth next to the winning ones is under the numbers.
 
+**A sixth, also with nothing paid for it.** Block 26569166 was taken at slot 15809343, 05:48:59 UTC on
+2026-12-06: hash `0xd8c77112b8816751335fecfa55415089a409ed146d7dffa95ed20d325e069679`, extra data
+`cluck`, built on Google Cloud by the same image under the same key. It holds 157 transactions from
+the public mempool and used 23.8 million gas. The bid was 0.00196 ETH, which again is those
+transactions' fees and nothing more. The button was not pressed and the feeder signed no payment. The
+slot's proposer was registered only at Flashbots' of the four relays, and Flashbots' public list names
+the block as delivered under the builder key. It was the last of the slot's fifteen rounds, and the
+relay's list has it received 0.71 s after the slot began.
+
+Again it was not the best block. Flashbots' list for that slot has 113 bids from nineteen keys.
+Sixteen of the other eighteen bid more than ours at some time, up to 0.00240 ETH, and eight had a
+higher bid received before ours. The highest bids came late, 1.8 to 1.9 s into the slot, and each used
+nearly all of the block's 60 million gas where ours used 23.8 million. As with the fifth, public data
+can't tell us why ours was taken.
+
+That is two slots, five days apart, out of about 65,400 this image had bid in by then.
+
 ## Numbers
 
 **What runs now, and the whole record.** The image described above has bid since 23:53 UTC on
@@ -713,8 +730,8 @@ Where this is weaker than it looks:
 
 ## What is not done
 
-- **It does not win.** One block was taken unpaid in some 29,650 slots bid in, and by the relay's list
-  it was not the best bid for its slot (under "What it does"). It has no private order flow, no
+- **It does not win.** Two blocks were taken unpaid in some 65,400 slots bid in, and by the relay's
+  lists neither was the best bid for its slot (under "What it does"). It has no private order flow, no
   bundles, no blobs, and pays the proposer nothing beyond what the block earns. None of those is shown
   here. Bundles and a payment signed inside would mean new code inside, and we have not measured how
   much.
@@ -726,8 +743,8 @@ Where this is weaker than it looks:
 - **It is not fast.** It uses one core, builds one block at a time, and takes a third of a second per
   round. Its last bid of a slot reaches a relay about 0.6 s after the slot begins (0.4 s until
   2026-11-28). Of 88 taken bids we looked up, 85 reached theirs later than 0.85 s after (under the
-  numbers). Of the two blocks of its own that a proposer took from Google Cloud, one was paid for and
-  the other was not the highest bid the relay lists for its slot (under "What it does").
+  numbers). Of the three blocks of its own that proposers took from Google Cloud, one was paid for and
+  the other two were not the highest bid the relay lists for their slots (under "What it does").
 - **A slot's last round can come to nothing, and the bid before it then stands.** A slot's last round
   is started as late as will fit. On earlier images its block sometimes came out empty and was held
   back, and the slot's last bid was then about three seconds old. That happened in one slot in twenty

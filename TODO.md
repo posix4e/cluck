@@ -1479,6 +1479,27 @@ by the guest itself.
         them paid for.
       - Not shown by it: that the builder competes; a sealed transaction in a block from
         Google Cloud; when the proposer asked.
+      **A second block taken with nothing paid for it** (2026-12-06 05:48:59 UTC): block
+      26569166, slot 15809343, hash
+      `0xd8c77112b8816751335fecfa55415089a409ed146d7dffa95ed20d325e069679`, extra data `cluck`,
+      157 transactions, 23,815,535 gas, fee recipient `0xa684e47A…ad0E54`. The button was not
+      pressed and no round of the slot carried a payment.
+      - Checked: the feeding side's node has the block under that hash, with that extra data,
+        and the hash is the one in the feed's record of the slot (`payment_hashes` empty);
+        Flashbots' relay lists it as delivered, slot, hash, 157 transactions and value
+        0.001956964797434251 ETH, under the running guest's key `0x96b099d9…928e3604`. The
+        other three relays list nothing for the slot: the proposer was registered at Flashbots'
+        alone. The wallet holds 0.21702 ETH as before, nothing armed, nothing spoken for.
+      - The slot: fifteen rounds, all valid, the last worth 0.00196 ETH; Flashbots' list has it
+        received 0.706 s after the slot began.
+      - It was not the best bid on that list: 113 bids of nineteen keys, the highest 0.00240
+        ETH (received 1.90 s after the slot began, 59.99 million gas), sixteen other keys that
+        bid more than ours at some time, and eight with a higher bid received before ours (up
+        to 0.00212 ETH). Why ours was taken is not known.
+      - By then this image had bid in 65,416 slots since 23:53 UTC on 2026-11-26, one of them
+        paid for. The node, the beacon node and the feeder were in their virtual machine.
+      - Not shown by it: that the builder competes; a sealed transaction in a block from
+        Google Cloud; when the proposer asked.
       **The report as a page** (2026-12-01): <https://posix4e.github.io/cluck/report.html>
       (`docs/report.html`), about 2,000 words where `REPORT.md` has 15,000, linked from the
       other pages; `REPORT.md` stays as the full record. One figure on it stands nowhere

@@ -6,7 +6,7 @@
 <title>cluck: a block builder with far less inside it</title>
 <meta name="description" content="An Ethereum block builder that is one 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, what you still have to trust, and how to check it.">
 <meta property="og:title" content="A block builder in Intel TDX, with far less inside it">
-<meta property="og:description" content="One 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no kernel, no C library and no shell. It bids through four relays in nearly every slot, and two blocks it built there are on mainnet. What that shows, and what is still weak.">
+<meta property="og:description" content="One 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no kernel, no C library and no shell. It bids through four relays in nearly every slot, and three blocks it built there are on mainnet. What that shows, and what is still weak.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -114,7 +114,7 @@
     <div class="fact"><b>4.2 MB</b><span>the whole guest, one EFI program. No kernel, no C library, no OpenSSL, no shell, and one listening port</span></div>
     <div class="fact"><b>0.8% C</b><span>counted by source file. That C parses no frame, request or certificate. The rest is compiled Lean, which brings in C helpers from Lean itself (see the table)</span></div>
     <div class="fact"><b>About 20 blocks a slot</b><span>built and signed about three times a second. Each goes to the relays the slot's proposer is registered with</span></div>
-    <div class="fact"><b>Block 26532817</b><span>built in the TDX VM on Google Cloud and proposed on 1 December 2026 with nothing paid for it. It was not the best bid for its slot</span></div>
+    <div class="fact"><b>Blocks 26532817 and 26569166</b><span>built in the TDX VM on Google Cloud and proposed on 1 and 6 December 2026 with nothing paid for them. Neither was the best bid for its slot</span></div>
   </div>
 
   <section id="claim">
@@ -229,7 +229,7 @@
     <p class="wide">So relays pass on a block built in that guest on that cloud, a proposer signs it, and
       it is valid on chain. That says nothing about whether such a block wins without a payment. There
       was no encrypted transaction in it.</p>
-    <p class="wide"><strong>One block has been taken with nothing paid for it.</strong> On 1 December
+    <p class="wide"><strong>Two blocks have been taken with nothing paid for them.</strong> The first: on 1 December
       2026 at 04:16:23 UTC a proposer took block
       <a href="https://etherscan.io/block/26532817">26532817</a> (slot 15772880, hash
       <code>0x1b5a5ebd62a3459ed161bf3f7d0911c7232bb0777228815f2b8056adf69d1fe7</code>), built by the
@@ -246,6 +246,15 @@
       get through validation sooner, but that is a guess. So a block from this builder can be taken on
       its bid alone. That does not mean the builder competes. It is one slot out of about 29,650 it had
       bid in by then.</p>
+    <p class="wide">The second: on 6 December 2026 at 05:48:59 UTC a proposer took block
+      <a href="https://etherscan.io/block/26569166">26569166</a> (slot 15809343, hash
+      <code>0xd8c77112b8816751335fecfa55415089a409ed146d7dffa95ed20d325e069679</code>), built by the
+      same guest under the same key. It had 157 transactions from the public mempool and used 23.8
+      million gas. The bid was 0.00196 ETH, and again nobody added a payment.
+      <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15809343">Flashbots' relay lists it</a>
+      as delivered. It was not the best bid either: the relay's list for the slot has 113 bids from
+      nineteen keys, and sixteen of the others bid more at some time, up to 0.00240 ETH. That makes two
+      slots out of about 65,400.</p>
     <p class="wide">Three earlier blocks (26463293, 26465583 and 26470277, on 21 and 22 November) were
       built by earlier images on the project's own machine. Each was paid for with 0.02 ETH. Two of them
       contain a transaction that was encrypted to the guest and that the feeder carried without seeing.
@@ -319,9 +328,9 @@
 
     <div class="note"><strong>What this is not.</strong>
       <ul class="plain">
-        <li>It is not a competitive builder. It sees only the public mempool. Of the two blocks
-          proposers have taken from Google Cloud, one was paid for, and the other is one slot out of
-          about 29,650 and was not the best bid for that slot.</li>
+        <li>It is not a competitive builder. It sees only the public mempool. Of the three blocks
+          proposers have taken from Google Cloud, one was paid for, and the other two are two slots out
+          of about 65,400 and were not the best bids for those slots.</li>
         <li>It protects nothing private yet. The running instance holds a key for signing bids, which
           protects no money, and nobody outside the project has sent it an encrypted transaction.</li>
         <li>It is not the same design as a builder with its node inside. One machine outside chooses

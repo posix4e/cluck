@@ -273,9 +273,9 @@ def main : IO UInt32 := Net.serve 5005 hello (0, {})</pre>
         <p>By far the largest, and the reason the rest was pushed this hard. It checks Ethereum blocks
           and builds them inside a TDX VM, signs its bids with a key that never leaves the guest, and
           sends them to relays itself over TLS written in Lean. It has been bidding from Google Cloud in
-          nearly every slot since 26 November 2026. Five of its blocks are on mainnet. For four of them a
-          test wallet of ours paid the proposer. For the fifth, 26532817 on 1 December, nothing was
-          paid. It is an app like the others: a package that depends on the OS, while the OS does not
+          nearly every slot since 26 November 2026. Six of its blocks are on mainnet. For four of them a
+          test wallet of ours paid the proposer. For the other two, 26532817 on 1 December and
+          26569166 on 6 December, nothing was paid. It is an app like the others: a package that depends on the OS, while the OS does not
           depend on it.</p>
         <p class="links"><a href="report.html">The report</a>
           <a href="builder.html">The builder, explained</a>

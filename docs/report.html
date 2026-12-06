@@ -6,7 +6,7 @@
 <title>cluck: the report</title>
 <meta name="description" content="The short report on cluck's block builder: one 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, how far it is from competitive, and what you still have to trust.">
 <meta property="og:title" content="A block builder with far less inside the TEE">
-<meta property="og:description" content="One 4.2 MB program in Intel TDX on Google Cloud, bidding through four relays in nearly every slot. Five of its blocks are on mainnet. What that shows, and what is still weak.">
+<meta property="og:description" content="One 4.2 MB program in Intel TDX on Google Cloud, bidding through four relays in nearly every slot. Six of its blocks are on mainnet. What that shows, and what is still weak.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="article">
 <style>
@@ -107,7 +107,7 @@
   <div class="facts">
     <div class="fact"><b>4.2 MB</b><span>the whole guest, one EFI program. No kernel, no libc, no shell</span></div>
     <div class="fact"><b>98.5%</b><span>of slots get a bid from it, about twenty bids a slot</span></div>
-    <div class="fact"><b>5 blocks</b><span>on mainnet. Four were paid for, one was not</span></div>
+    <div class="fact"><b>6 blocks</b><span>on mainnet. Four were paid for, two were not</span></div>
     <div class="fact"><b>2 weeks</b><span>old, and nobody outside the project has reviewed it</span></div>
   </div>
 
@@ -166,13 +166,14 @@
       not registered with any of those four relays. It sent 667,543 blocks in that time. Our own reth
       node checked each one afterwards and found all of them valid.</p>
 
-    <h3 style="margin-top:26px">Five of its blocks are on mainnet</h3>
+    <h3 style="margin-top:26px">Six of its blocks are on mainnet</h3>
     <div class="table">
       <table>
         <tr><th>Block</th><th>When</th><th>Built on</th><th>Why it won</th></tr>
         <tr><td><a href="https://etherscan.io/block/26463293">26463293</a>, <a href="https://etherscan.io/block/26465583">26465583</a>, <a href="https://etherscan.io/block/26470277">26470277</a></td><td>21 and 22 Nov</td><td>Our own TDX machine</td><td>We paid the proposer 0.02 ETH each time</td></tr>
         <tr><td><a href="https://etherscan.io/block/26513991">26513991</a></td><td>28 Nov</td><td>Google Cloud</td><td>We paid the proposer 0.01 ETH</td></tr>
         <tr><td><a href="https://etherscan.io/block/26532817">26532817</a></td><td>1 Dec</td><td>Google Cloud</td><td>Nothing was paid</td></tr>
+        <tr><td><a href="https://etherscan.io/block/26569166">26569166</a></td><td>6 Dec</td><td>Google Cloud</td><td>Nothing was paid</td></tr>
       </table>
     </div>
     <p class="wide" style="margin-top:16px">"Paid" means a test wallet of ours added a tip for the
@@ -182,12 +183,16 @@
     <p class="wide">Two of the first three blocks each carried a transaction that was encrypted to the
       guest. We sent those transactions to ourselves, so they show the mechanism works end to end and
       not that it holds up against an attacker.</p>
-    <p class="wide">The last block is the interesting one, because nobody paid for it. It was a
+    <p class="wide">The last two blocks are the interesting ones, because nobody paid for them. The
+      first was a
       0.0027 ETH bid in a quiet slot, made up of 156 transactions from the public mempool.
       <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15772880">Flashbots' relay lists it</a>
       as delivered. It was not the highest bid the relay received for that slot. Ten other builder
       keys bid more, up to 0.0031 ETH, and we can't tell from public data why the proposer ended up with
-      ours. It is one win in about 29,650 slots.</p>
+      ours. The second, five days later, was a 0.0020 ETH bid of 157 transactions, and
+      <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15809343">Flashbots' relay lists it</a>
+      too. Sixteen other keys bid more for that slot, up to 0.0024 ETH. That is two wins in about
+      65,400 slots.</p>
   </section>
 
   <section id="gap">

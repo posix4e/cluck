@@ -21,8 +21,8 @@ host about every frame, each way. Here:
 The host, which is the other end of the shared memory. It can write anything there at any time, and an
 honest one writes there all the time: a queue's position is two bytes that the other side changes while
 this side reads, so each is read and written in one go (`Hw.load16`, `Hw.store16`), never as two bytes one
-after the other. So what is read from it is read once into this program's own memory and only that copy
-is looked at: the count
+after the other. What the card says is cut to what it can be before it is used:
+the count
 of what the card has finished is cut to the queue's size, a buffer's number is taken modulo the size, a
 length is cut to the buffer's. Descriptors are never read back. What the host can do by lying is lose
 or spoil frames, which it can do anyway. No feature is asked for that would have the card hand over a

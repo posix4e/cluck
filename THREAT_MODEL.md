@@ -73,29 +73,28 @@ This list and nothing else.
 
 ## The rules, and what they stop
 
-Seven rules carry the design. [CONTRIBUTING.md](CONTRIBUTING.md) holds every change to them.
+Six rules carry the design. [CONTRIBUTING.md](CONTRIBUTING.md) holds every change to them.
 
 1. **Outside bytes are parsed in Lean,** which checks every index. C and assembly interpret none of them.
 2. **One flaw is not enough.** Nothing the host runs is in the guest: no Linux, no C library, no parser or
    cryptography of someone else's. A flaw that breaks the host then does not also break the guest. A new
    dependency in the image has to make its case against this rule.
-3. **What a device says is a number to check:** read once, cut to what it can be, not read again.
-4. **A state its authors called impossible stops the machine.** Nothing carries on, and nothing falls back
+3. **A state its authors called impossible stops the machine.** Nothing carries on, and nothing falls back
    to a weaker way.
-5. **Nothing outlives the machine.** No state is kept outside memory and nothing is sealed to a disk.
-6. **A secret never decides** a branch, an address, or how long something takes.
-7. **The image is the same file every time it is built from source,** and it is measured.
+4. **Nothing outlives the machine.** No state is kept outside memory and nothing is sealed to a disk.
+5. **A secret never decides** a branch, an address, or how long something takes.
+6. **The image is the same file every time it is built from source,** and it is measured.
 
 | Attack | What stands in the way | Status | What is left |
 |---|---|---|---|
 | Bytes that corrupt memory through a parser | Rule 1. The vsock protocol is fuzzed (`VsockTest.lean`) and its table proved bounded for every sequence of packets (`Kernel.Vsock.bounded_always`) | Built | The network stack on TDX is tested, not proved |
 | The same through the runtime under Lean | Held to Lean's own runtime by differential tests, under AddressSanitizer and UBSan in CI. The allocator is proved for small blocks (`Mini/AllocProofs.lean`) | Partly | The C written by hand is tested only. The printer to C and the C compiler are trusted to keep the meaning |
 | Turning a memory bug into the attacker's code | On Nitro: code cannot be written, data cannot be run, and there is a hole under the stack (`scripts/check-protection`, and in a real enclave `scripts/enclave-checks`) | Partly | On TDX the page tables are the firmware's; only the builder's images add the hole (`boot/efi/guard.c`). Reusing code already there is not addressed on either |
-| A device that lies | Rule 3. The C under a driver reaches only the device's registers and one arena, by copy (`Kernel/Hw.lean`). Nitro's two drivers are run against a device that lies (`DriverTest.lean`) | Partly | The two network drivers on TDX keep rule 3 and have never been run against a card that misbehaves on purpose |
-| Exhausting the guest | Rule 4. Tables, buffers and every wait on a device are bounded, and running out is a refusal or a stop | Built | The host can always stop the guest. An app loses its keys with the machine and has to be designed for that |
-| Rollback, and running many copies | Rule 5: there is nothing to roll back | Built | An app that must count something for its whole life has to make its life the machine's: a key made at boot, and counters beside it |
-| Timing, caches and speculation | Rule 6. Freed memory is zeroed. `Secret.equal` and `Secret.select` are checked to let no secret decide a branch, loop, address or division (`Mini/Constant.lean`). Where the runtime reads at an index it has just checked, the index is masked first, and the mask is proved (`Mini/WordProofs.lean`). On Nitro the processor's data-independent timing mode is turned on where offered | Partly | That mode is not turned on on TDX. Nothing has been measured on a running machine. Lean's `Nat`, and `==` on strings and bytes, are not such code. The bounds checks compiled Lean makes itself are not masked |
-| A different image from the one reviewed | Rule 7. CI builds the Nitro image twice from nothing and compares every byte. The verifiers accept evidence only with the expected measurements and refuse a guest started in debug mode (`verify/verify-attestation`, `verify/verify-tdx-quote`) | Partly | Google's firmware is measured, but only Google can say what it is. The expected measurements reach a relying party by way of this repository |
+| A device that lies | The C under a driver reaches only the device's registers and one arena, by copy (`Kernel/Hw.lean`). Nitro's two drivers are run against a device that lies (`DriverTest.lean`) | Partly | The two network drivers on TDX have never been run against a card that misbehaves on purpose |
+| Exhausting the guest | Rule 3. Tables, buffers and every wait on a device are bounded, and running out is a refusal or a stop | Built | The host can always stop the guest. An app loses its keys with the machine and has to be designed for that |
+| Rollback, and running many copies | Rule 4: there is nothing to roll back | Built | An app that must count something for its whole life has to make its life the machine's: a key made at boot, and counters beside it |
+| Timing, caches and speculation | Rule 5. Freed memory is zeroed. `Secret.equal` and `Secret.select` are checked to let no secret decide a branch, loop, address or division (`Mini/Constant.lean`). Where the runtime reads at an index it has just checked, the index is masked first, and the mask is proved (`Mini/WordProofs.lean`). On Nitro the processor's data-independent timing mode is turned on where offered | Partly | That mode is not turned on on TDX. Nothing has been measured on a running machine. Lean's `Nat`, and `==` on strings and bytes, are not such code. The bounds checks compiled Lean makes itself are not masked |
+| A different image from the one reviewed | Rule 6. CI builds the Nitro image twice from nothing and compares every byte. The verifiers accept evidence only with the expected measurements and refuse a guest started in debug mode (`verify/verify-attestation`, `verify/verify-tdx-quote`) | Partly | Google's firmware is measured, but only Google can say what it is. The expected measurements reach a relying party by way of this repository |
 | Evidence replayed, or borrowed | Evidence carries bytes the asker chose, and a verifier accepts only its own | Built | Evidence says nothing of the connection it came over unless the app puts a key of its own in it (`Kernel/Evidence.lean`). On TDX anyone who reaches the port can have a quote made, as often as they ask |
 | Weak randomness | Random bytes come from the source in the table, and a source that fails is a refusal: nothing falls back | Built | Nothing here judges how good the bytes are |
 

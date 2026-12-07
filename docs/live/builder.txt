@@ -1,15 +1,15 @@
-The builder's guest on Google Compute Engine, as it has run since 2026-11-26 23:53 UTC
+The builder's guest on Google Compute Engine, as it has run since 2026-12-07 16:44 UTC
 (c3-standard-4 with TDX, us-central1). A guest draws its key when it starts, so these are of this
 start and no other; when the guest is started again these files are written again (scripts/gce-live).
 
-source      commit d80ba28 of this repository, or the one before it that changed what goes in the image
+source      commit d2c8e46 of this repository, or the one before it that changed what goes in the image
 image       evm/scripts/build-efi tdx  ->  evm/.lake/build/efi/tdx/evm-os/BOOTX64.EFI
-            4,160,512 bytes, SHA-256 03394a79ae3346d02af7409e44a5f631579224469f57079297c08fd081851ad7
-RTMR1       fa497c550bb86d8dff9c70c34433107a7addb87f14e43858f87b5821b25a5dce8f1a097dfce0ca9a73a78786f0828005
+            3,197,440 bytes, SHA-256 7f72e5f63e44ba38fbbd61bf8bd0406381721366ffac47cb64df3ac4422edd99
+RTMR1       226ff9933a312c821b952da409e353754fe4536fbe622085da095d5967b969b08fbf8cc71c3a3627deae8b4b8b47e805
             (what Google's firmware measures for that file: scripts/gce-measure)
-builder key 0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604
-challenge   0x08cd6b20fd21facecb0af9e3d2c8e7e581f0e5070c711c35c1dd3d7682d60953
-            (the hash of mainnet block 26502784, so the quote is no older than that block)
+builder key 0xb65948f6f061cf787c9f63c06fd0615919045fe0e5f68361da70b09275bc7d2dd53eb0d3fc96cc915e6fbee6f335f987
+challenge   0x653bb921032cbc63ab363723ff22088556474951cb22f614dc67c15548f47e59
+            (the hash of mainnet block 26579635, so the quote is no older than that block)
 quote       builder.quote, 8,000 bytes: the guest's answer to "what is your key for bids", asked with
             that challenge, quoted by the machine it runs on
 
@@ -21,9 +21,9 @@ its evm/.lake/build/efi/tdx/evm-os/BOOTX64.EFI; REPORT.md has the commands), and
 the root of the newest checkout, with node, openssl, dosfstools, mtools and gdisk installed:
 
     scripts/gce-check IMAGE docs/live/builder.quote \
-      0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604 \
-      0x08cd6b20fd21facecb0af9e3d2c8e7e581f0e5070c711c35c1dd3d7682d60953
+      0xb65948f6f061cf787c9f63c06fd0615919045fe0e5f68361da70b09275bc7d2dd53eb0d3fc96cc915e6fbee6f335f987 \
+      0x653bb921032cbc63ab363723ff22088556474951cb22f614dc67c15548f47e59
 
 The bids it has sent, as a relay lists them:
 
-    https://boost-relay.flashbots.net/relay/v1/data/bidtraces/builder_blocks_received?builder_pubkey=0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604
+    https://boost-relay.flashbots.net/relay/v1/data/bidtraces/builder_blocks_received?builder_pubkey=0xb65948f6f061cf787c9f63c06fd0615919045fe0e5f68361da70b09275bc7d2dd53eb0d3fc96cc915e6fbee6f335f987

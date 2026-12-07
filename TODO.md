@@ -2449,6 +2449,33 @@ by the guest itself.
     package where it says how to feed. For the comparison the feed ran on the machine itself
     again from 22:06 to 22:26 UTC, with seconds between. Not done: the old copies of the node's
     data on the machine are still there, as the way back.
+  - **The image built from d2c8e46 runs on Compute Engine since 16:44 UTC on 2026-12-07**
+    (`evm-os` `7f72e5f6…2edd99`, 3,197,440 bytes; bids under `0xb65948f6…f335f987` from slot
+    15819839). It has what `main` had and the image of 2026-11-26 did not: the two rules for
+    sealed transactions (`Build.inOrder`, `Fast.Allowance.mustSucceed`), Lean's library started
+    for running only, which is the megabyte it is smaller by, and the shared loop that drives
+    the card. The key before it, `0x96b099d9…928e3604`, bid in 75,691 of 77,033 slots from 23:53
+    UTC on 2026-11-26 to 16:39:59 on 12-07: 1,658,597 blocks sent, each judged valid by the
+    node, three of them taken by a proposer (26513991 paid for, 26532817 and 26569166 not).
+    - Before it, on the image: `scripts/check-secret-code tdx`, `scripts/stack-check tdx`,
+      `scripts/run-fixtures tdx --key`. Then 1,000 slots in TDX on this machine against the
+      stand-in relay (its twin `fff4922e…`; 13:17 to 16:37 UTC, blocks 26578582 to 26579580;
+      `/data/eth/shadow/gate1000u`): a block sent in 999 (the first slot was joined part way
+      through), 37,281 rounds, 37,238 built and 43 answered with a witness that fell short
+      (status 6), 32,293 sent, each judged valid by the node, signed, and answered 200 by the
+      stand-in. The guest was started once. 39 rounds a slot, a round 0.21 s, 0.06 s of it the
+      guest's. GitHub built the same file from that commit before the swap (run 47833878934 of
+      `image.yml`, on a branch since deleted).
+    - Not run before it: the hour on a second trust domain on Compute Engine that earlier images
+      had. The project was at its limit of 32 processors, with machines that are not this
+      work's, and a second machine was refused. In its place, on the builder's own machine once
+      it had started with the new image and before the feed did: 15 slots with neither `--live`
+      nor `--guest-sends`, 205 rounds, 204 built and judged valid, one status 6, the guest
+      0.15 s of a round where the image before took 0.20 to 0.22 s.
+    - The swap: the feed was stopped at 16:40:03 and started at 16:48:06 UTC. `scripts/gce-check`
+      on the new quote: all five hold. The first 13 slots: a bid in 12 (one proposer was not
+      registered), 202 blocks sent, each valid, 568 of 569 answers from relays 200 or 202.
+    - Not run: a sealed transaction through this image, anywhere.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's
     `default` network has Google's own rules for ICMP and TCP 22 and 3389 from anywhere, and
     one of this project's for 8080; the running guest answered pings and refused those ports to
@@ -3217,7 +3244,7 @@ times, and the block from the relay. Six stages:
     and dropped: the relays' lists say more than the time does. Not tried, reasoned.
 
 - [x] **A sealed transaction is tried first, and left out if it would fail**, 2026-12-04, in the source
-  and its tests and in no image yet. What a sender is promised was set against what a private endpoint
+  and its tests, and since 2026-12-07 in the image on Compute Engine. What a sender is promised was set against what a private endpoint
   such as Flashbots Protect promises (`THREAT_MODEL.md`, the example at its end), and two things were
   short of it. Where a sealed transaction went in a block was up to whoever asked for the block, by the
   rule it named and by what its own transactions paid; the machine's transactions are now tried before
@@ -3227,8 +3254,9 @@ times, and the block from the relay. Six stages:
   - Run, as processes: `build-test` (934 checks; with the first rule taken out 11 of them fail, with the
     second 4), `bls-test`, `evm-test`, `fast-word-test`, `fast-op-test`, `trie-test`, `stateless-test`,
     `bn254-test`.
-  - Not run: an image, a trust domain, `builder/shadow --sealed` or `--proofs`. The image on Compute
-    Engine is an earlier one and has neither rule, and `REPORT.md` describes that image.
+  - Not run: `builder/shadow --sealed` or `--proofs` on an image with the rules, in a trust domain. The
+    image on Compute Engine has both rules since 16:44 UTC on 2026-12-07 (under "On Google Cloud's
+    trust domains"); no sealed transaction has been put to it.
   - What it does not do: stop whoever asks for blocks from working out what a sealed transaction did,
     from what it has run after it and what the relays list, and acting on that in a later block. That
     is trusted of the operator, as it is of any builder's. The paragraph above stands.

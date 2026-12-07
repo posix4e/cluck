@@ -683,7 +683,7 @@ A relay's public list of the blocks it received for a slot
 `builder_pubkey`. We looked up one slot each for the first key, the ninth and the last. Flashbots' list
 had all three, and Aestus' had two of the three (for the third slot it lists nothing from anyone). How
 long a relay keeps that list is up to the relay. Only the last key has its quote published here, so you
-have only our word that the ten before it belonged to a guest. What the lists do confirm is what was
+have only our word that the eleven before it belonged to a guest. What the lists do confirm is what was
 bid under them.
 
 | Key | First bid | Last bid | Slots bid in |
@@ -698,7 +698,8 @@ bid under them.
 | `0xad9525cc5a6bb1309158387b2f018f1e9001e1eb82d21791ed94dcd06a5a3177da679e244148fc334cdfcd9111501e4f` | 15733563, 11-25 17:12 | 15740171, 11-26 15:14 | 4,012 |
 | `0xac318193e0b77b32c167bbb0ae6fa37c50c29cae567ba6db18f2f6b7ec81fd38c60f197b50ed273a4bcdea55bbc7635a` | 15740197, 11-26 15:19 | 15741351, 11-26 19:10 | 1,144 |
 | `0xb46fe0fe7332bf88bc9ee36536e325bf81de98508421f50eb505cadb1f33ef736da1400bc07663874f612e0ce378f826` | 15741375, 11-26 19:15 | 15742742, 11-26 23:48 | 1,311 |
-| `0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604` | 15742766, 11-26 23:53 | running | |
+| `0x96b099d9343e6b97e8bbfd3f9e9bd4f8c0791e921e679d89d855c30cb58712c0b1bb447bf84560c6ed55b970928e3604` | 15742766, 11-26 23:53 | 15819798, 12-07 16:39 | 75,691 |
+| `0xb65948f6f061cf787c9f63c06fd0615919045fe0e5f68361da70b09275bc7d2dd53eb0d3fc96cc915e6fbee6f335f987` | 15819839, 12-07 16:48 | running | |
 
 Where this is weaker than it looks:
 

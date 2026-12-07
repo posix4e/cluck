@@ -3284,9 +3284,17 @@ times, and the block from the relay. Six stages:
       with proofs it was not, and the contract's address, which is public, was found 7,463 times.
     - The transactions were signed with the test wallet's key and went to the stand-in on this
       machine. None was broadcast.
-  - Not run: a sealed transaction that would fail, in a trust domain (that it is left out is in
-    `build-test` only; these runs seal transactions that succeed). A sealed transaction through
-    the guest on Compute Engine, which has both rules since 16:44 UTC on 2026-12-07 (under "On
+    - One that would fail, 15 slots (26580063 to 26580077), `--sealed` with `SHADOW_SEALED_FAILS=1`,
+      which is new: the transaction sealed is a withdrawal from the wrapped-ether contract of more
+      than is there. Four were sealed and handed in, and each was kept. 14 blocks reached the
+      stand-in, each valid and signed, and none held the sealed transaction (in the first slot
+      nothing was sent: the block paid nothing). For the second slot the guest said three times
+      what state it lacked, was given it, and then lacked nothing and still left the transaction
+      out; in every slot after it lacked nothing. From outside that is all that tells "left out
+      because it would fail" from "left out for want of state". The same search as above, over 18
+      MB of frames: nothing found.
+  - Not run: a sealed transaction that would fail and brings its own proofs. A sealed transaction
+    through the guest on Compute Engine, which has both rules since 16:44 UTC on 2026-12-07 (under "On
     Google Cloud's trust domains"): its block would go to the relays.
   - What it does not do: stop whoever asks for blocks from working out what a sealed transaction did,
     from what it has run after it and what the relays list, and acting on that in a later block. That
@@ -3294,8 +3302,8 @@ times, and the block from the relay. Six stages:
 - [x] Run `builder/shadow --sealed` and `--proofs` on the images with both rules, in a trust domain:
   done on 2026-12-07 on this machine, as said above. One of the images is on Compute Engine since
   that day, and `REPORT.md` and the site say so.
-- [ ] A sealed transaction that would fail, handed to an image in a trust domain: that it is left out
-  and pays nothing there too. `builder/shadow` has no way to seal one yet.
+- [x] A sealed transaction that would fail, handed to an image in a trust domain: left out of every
+  block, 2026-12-07, as said above (`SHADOW_SEALED_FAILS=1`).
 
 - [x] **Building all through the slot**, 2026-11-22, in shadow against the stand-in. Until now a slot
   got one block, built when the parent arrived: the moment the pool has just been emptied, nine

@@ -277,8 +277,8 @@ It takes the header itself on the feeder's word: the guest does not know what th
     thought through). None of this probing has been tried here. (Since this was written, a sealed
     transaction is tried before anything the feeder proposed and is left out if it would fail. The
     image of 7 December does both. In TDX on our own machine, against the test relay, 285 blocks held a
-    sealed transaction. Its place was recorded for 265 of them, and it was first in each. One that
-    would fail was kept and left out of all 14 blocks built while it was held. None has been put to
+    sealed transaction. Its place was recorded for 265 of them, and it was first in each. Four that
+    would fail were kept and left out of all 14 blocks built while they were held. None has been put to
     the guest on Google Cloud; `TODO.md` has it.
     The feeder still chooses what runs after, and what went into the blocks before.)
   - What sealing still keeps from such a feeder: the bytes and the signature, until the block is on

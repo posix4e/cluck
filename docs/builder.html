@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cluck: a block builder with far less inside it</title>
-<meta name="description" content="An Ethereum block builder that is one 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, what you still have to trust, and how to check it.">
+<meta name="description" content="An Ethereum block builder that is one 3.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, what you still have to trust, and how to check it.">
 <meta property="og:title" content="A block builder in Intel TDX, with far less inside it">
-<meta property="og:description" content="One 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no kernel, no C library and no shell. It bids through four relays in nearly every slot, and three blocks it built there are on mainnet. What that shows, and what is still weak.">
+<meta property="og:description" content="One 3.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no kernel, no C library and no shell. It bids through four relays in nearly every slot, and three blocks it built there are on mainnet. What that shows, and what is still weak.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="website">
 <style>
@@ -100,9 +100,9 @@
   <p class="lede">A builder that runs in a TEE asks the people who send it transactions to trust whatever
     is inside the TEE. Where builders have said what that is, it is a Linux image: a kernel, an init
     system, a C library, a TLS library, an execution client and the builder. This one is <strong>a single
-    4.2 MB program written in Lean, with nothing else above the firmware</strong>. It runs in an Intel TDX
-    virtual machine on Google Cloud and bids through four relays in nearly every slot. Two blocks it built
-    there are on mainnet, one of them with nothing paid for it.</p>
+    3.2 MB program written in Lean, with nothing else above the firmware</strong>. It runs in an Intel TDX
+    virtual machine on Google Cloud and bids through four relays in nearly every slot. Three blocks it built
+    there are on mainnet, two of them with nothing paid for them.</p>
   <div class="actions">
     <a class="button main" href="live.html">Check the running one in your browser</a>
     <a class="button" href="report.html">The short report</a>
@@ -111,8 +111,8 @@
   </div>
 
   <div class="facts">
-    <div class="fact"><b>4.2 MB</b><span>the whole guest, one EFI program. No kernel, no C library, no OpenSSL, no shell, and one listening port</span></div>
-    <div class="fact"><b>0.8% C</b><span>counted by source file. That C parses no frame, request or certificate. The rest is compiled Lean, which brings in C helpers from Lean itself (see the table)</span></div>
+    <div class="fact"><b>3.2 MB</b><span>the whole guest, one EFI program. No kernel, no C library, no OpenSSL, no shell, and one listening port</span></div>
+    <div class="fact"><b>0.9% C</b><span>counted by source file. That C parses no frame, request or certificate. The rest is compiled Lean, which brings in C helpers from Lean itself (see the table)</span></div>
     <div class="fact"><b>About 20 blocks a slot</b><span>built and signed about three times a second. Each goes to the relays the slot's proposer is registered with</span></div>
     <div class="fact"><b>Blocks 26532817 and 26569166</b><span>built in the TDX VM on Google Cloud and proposed on 1 and 6 December 2026 with nothing paid for them. Neither was the best bid for its slot</span></div>
   </div>
@@ -183,16 +183,18 @@
       anything the feeder can.</p>
 
     <div class="table"><table>
-      <tr><th>What is in the 4.2 MB</th><th class="n">Share</th><th>Who wrote it</th></tr>
-      <tr><td>The builder: engine, trie, TLS, bids, relays</td><td class="n">37.8%</td><td>This project, in Lean</td></tr>
-      <tr><td>Lean's standard library</td><td class="n">32.4%</td><td>The Lean project</td></tr>
-      <tr><td>What remains of Jaune, an executable specification of the EVM</td><td class="n">18.6%</td><td>A third party, in Lean, forked here</td></tr>
-      <tr><td>The OS: network card drivers, Ethernet up to TCP, DNS</td><td class="n">9.0%</td><td>This project, in Lean</td></tr>
-      <tr><td>Start-up code, constants, relocations</td><td class="n">1.5%</td><td>Compiler and linker</td></tr>
-      <tr><td>C: allocator, reference counts, entry from firmware, device registers, the TDX calls</td><td class="n">0.8%</td><td>This project</td></tr>
+      <tr><th>What is in the 3.2 MB</th><th class="n">Share</th><th>Who wrote it</th></tr>
+      <tr><td>The builder: engine, trie, TLS, bids, relays</td><td class="n">48.9%</td><td>This project, in Lean</td></tr>
+      <tr><td>What remains of Jaune, an executable specification of the EVM</td><td class="n">24.0%</td><td>A third party, in Lean, forked here</td></tr>
+      <tr><td>Lean's standard library</td><td class="n">13.0%</td><td>The Lean project</td></tr>
+      <tr><td>The OS: network card drivers, Ethernet up to TCP, DNS</td><td class="n">11.6%</td><td>This project, in Lean</td></tr>
+      <tr><td>Start-up code, constants, relocations</td><td class="n">1.6%</td><td>Compiler and linker</td></tr>
+      <tr><td>C: allocator, reference counts, entry from firmware, device registers, the TDX calls</td><td class="n">0.9%</td><td>This project</td></tr>
     </table></div>
-    <p class="wide" style="margin-top:14px">The shares are of the 4,081,741 bytes we could attribute. The
-      file is 4,160,512 bytes, and the rest is headers, linker tables and padding. The rows say whose
+    <p class="wide" style="margin-top:14px">The shares are of the 3,157,203 bytes we could attribute. The
+      file is 3,197,440 bytes, and the rest is headers, linker tables and padding. Until 7 December
+      2026 the image was 4.2 MB: it carried a part of Lean's standard library that only the compiler
+      uses, and the build now leaves that out. The rows say whose
       program the bytes implement, not who wrote the machine instructions. Compiled Lean is C that the
       Lean compiler generated, built against Lean's own header. Of the code compiled here from Lean, 71%
       is instructions from that header, such as reference counting and reading a field. The header is
@@ -202,16 +204,16 @@
 
   <section id="block">
     <div class="eyebrow">What it has done</div>
-    <h2>Two blocks built on Google Cloud are on mainnet</h2>
-    <p class="wide">The first was paid for. The second, three days later, was not. Here is the first.</p>
+    <h2>Three blocks built on Google Cloud are on mainnet</h2>
+    <p class="wide">The first was paid for. The next two, on 1 and 6 December, were not. Here is the first.</p>
     <div class="block">
       <dl>
         <dt>Block</dt><dd><a href="https://etherscan.io/block/26513991">26513991</a>, slot 15754002, 28 November 2026, 13:20:47 UTC</dd>
         <dt>Hash</dt><dd><code>0x584d6d7822c32cdd7fa383f254038426fcc3c643565ec28edee3d3a8269ed0b2</code></dd>
         <dt>Extra data</dt><dd><code>cluck</code></dd>
         <dt>Holds</dt><dd>107 transactions, 45.7 million gas</dd>
-        <dt>Built by</dt><dd>the guest on a Google Cloud TDX machine (<code>c3-standard-4</code>, us-central1), the same one that is bidding today</dd>
-        <dt>Signed by</dt><dd>the guest's builder key <code>0x96b099d9…928e3604</code>, the key <a href="live.html">named in its quote</a></dd>
+        <dt>Built by</dt><dd>the guest on a Google Cloud TDX machine (<code>c3-standard-4</code>, us-central1), running the image before today's</dd>
+        <dt>Signed by</dt><dd>that guest's builder key <code>0x96b099d9…928e3604</code>. Its quote was published here while it ran and is in the repository's history. The guest running since 7 December has <a href="live.html">a new key and a new quote</a></dd>
         <dt>Listed by</dt><dd>
           <a href="https://boost-relay.flashbots.net/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15754002">Flashbots' relay</a> and
           <a href="https://us-global.titanrelay.xyz/relay/v1/data/bidtraces/proposer_payload_delivered?slot=15754002">Titan's</a>,

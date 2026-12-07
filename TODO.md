@@ -2420,8 +2420,8 @@ by the guest itself.
     transactions go in, which this builder has not made so far), or fees to an account of the
     guest's own and a last transaction signed in the guest that pays the proposer (new code
     inside, and that transaction's gas comes out of every bid).
-  - Spent so far on Compute Engine for this: about seventy-eight dollars by 2026-12-06 02:50 UTC, about
-    thirty of it in December (of
+  - Spent so far on Compute Engine for this: about eighty-seven dollars by 2026-12-07 17:00 UTC, about
+    thirty-nine of it in December (of
     the 500 a month agreed; reckoned from hours run, not read off a bill); the builder's machine
     is 23 cents an hour, about 170 dollars a month, and the door's about ten a month. A subnet (`silo-10-0-2`), a
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network
@@ -2447,8 +2447,9 @@ by the guest itself.
     the package, the first 50 slots: 23.5 rounds a slot, 0.14 s of each round the feeder's own
     (0.21 s for the slowest tenth; the machine had 0.13 s and 0.20 s). `REPORT.md` now names the
     package where it says how to feed. For the comparison the feed ran on the machine itself
-    again from 22:06 to 22:26 UTC, with seconds between. Not done: the old copies of the node's
-    data on the machine are still there, as the way back.
+    again from 22:06 to 22:26 UTC, with seconds between. The old copies of the node's
+    data on the machine were kept at first as the way back and deleted on 2026-12-07, once the
+    copies in the VM had been compared with them. The way back is now a fresh sync.
   - **The image built from d2c8e46 runs on Compute Engine since 16:44 UTC on 2026-12-07**
     (`evm-os` `7f72e5f6…2edd99`, 3,197,440 bytes; bids under `0xb65948f6…f335f987` from slot
     15819839). It has what `main` had and the image of 2026-11-26 did not: the two rules for
@@ -3260,9 +3261,9 @@ times, and the block from the relay. Six stages:
   - What it does not do: stop whoever asks for blocks from working out what a sealed transaction did,
     from what it has run after it and what the relays list, and acting on that in a later block. That
     is trusted of the operator, as it is of any builder's. The paragraph above stands.
-- [ ] Build the images with both rules, run `builder/shadow --sealed` and `--proofs` on them in a trust
-  domain, and put one on Compute Engine. Then `REPORT.md` and the site say what a sealed transaction is
-  promised there.
+- [ ] Run `builder/shadow --sealed` and `--proofs` on the images with both rules, in a trust domain.
+  The images are built and one is on Compute Engine since 2026-12-07, and `REPORT.md` and the site
+  say so. Neither run has been made on them.
 
 - [x] **Building all through the slot**, 2026-11-22, in shadow against the stand-in. Until now a slot
   got one block, built when the parent arrived: the moment the pool has just been emptied, nine

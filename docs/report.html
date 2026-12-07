@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cluck: the report</title>
-<meta name="description" content="The short report on cluck's block builder: one 4.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, how far it is from competitive, and what you still have to trust.">
+<meta name="description" content="The short report on cluck's block builder: one 3.2 MB Lean program in an Intel TDX virtual machine on Google Cloud, with no Linux under it. What it is, what it has done, how far it is from competitive, and what you still have to trust.">
 <meta property="og:title" content="A block builder with far less inside the TEE">
-<meta property="og:description" content="One 4.2 MB program in Intel TDX on Google Cloud, bidding through four relays in nearly every slot. Six of its blocks are on mainnet. What that shows, and what is still weak.">
+<meta property="og:description" content="One 3.2 MB program in Intel TDX on Google Cloud, bidding through four relays in nearly every slot. Six of its blocks are on mainnet. What that shows, and what is still weak.">
 <meta property="og:image" content="https://posix4e.github.io/cluck/demo-dark.png">
 <meta property="og:type" content="article">
 <style>
@@ -98,17 +98,17 @@
   <p class="lede">A block builder that runs in a TEE asks you to trust whatever is inside it. Usually
     that is a whole Linux image: a kernel, a C library, OpenSSL, an execution client and the builder.
     We wanted to see how small the inside could get. So far the answer is
-    <strong>one 4.2 MB program with no operating system under it</strong>, and it has been bidding on
+    <strong>one 3.2 MB program with no operating system under it</strong>, and it has been bidding on
     mainnet from Google Cloud since late November 2026.</p>
   <p class="lede">This is the short report. The
     <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">full record</a> has every number
     and how each one was measured.</p>
 
   <div class="facts">
-    <div class="fact"><b>4.2 MB</b><span>the whole guest, one EFI program. No kernel, no libc, no shell</span></div>
-    <div class="fact"><b>98.5%</b><span>of slots get a bid from it, about twenty bids a slot</span></div>
+    <div class="fact"><b>3.2 MB</b><span>the whole guest, one EFI program. No kernel, no libc, no shell</span></div>
+    <div class="fact"><b>98.3%</b><span>of slots get a bid from it, about twenty bids a slot</span></div>
     <div class="fact"><b>6 blocks</b><span>on mainnet. Four were paid for, two were not</span></div>
-    <div class="fact"><b>2 weeks</b><span>old, and nobody outside the project has reviewed it</span></div>
+    <div class="fact"><b>3 weeks</b><span>old, and nobody outside the project has reviewed it</span></div>
   </div>
 
   <section id="how">
@@ -117,7 +117,7 @@
     <p class="wide">The program inside the TEE (the <em>guest</em>) is a single EFI binary running in an
       Intel TDX virtual machine. There is no kernel, no libc, no shell and no file system, and it
       listens on one TCP port. The network driver, TCP/IP, DNS, TLS 1.3, the EVM, the state trie, BLS
-      signing and the builder are all written in Lean and compiled into that one file. About 0.8% of
+      signing and the builder are all written in Lean and compiled into that one file. About 0.9% of
       it is C, and none of that C parses anything that comes from the network.</p>
     <p class="wide">Lean is a memory-safe language. That is all we mean by it here. The builder is not
       formally verified.</p>
@@ -132,25 +132,28 @@
 
   <section id="inside">
     <div class="eyebrow">What is inside</div>
-    <h2>Where the 4.2 MB goes</h2>
+    <h2>Where the 3.2 MB goes</h2>
     <div class="table">
       <table>
         <tr><th>Part</th><th class="n">Size</th><th class="n">Share</th><th>Who wrote it</th></tr>
-        <tr><td>Builder, EVM engine, trie, TLS, relay client</td><td class="n">1.54 MB</td><td class="n">38%</td><td>This project, in Lean</td></tr>
-        <tr><td>Lean's standard library</td><td class="n">1.32 MB</td><td class="n">32%</td><td>The Lean project</td></tr>
-        <tr><td>Jaune, an EVM specification in Lean</td><td class="n">0.76 MB</td><td class="n">19%</td><td>A third party, forked here</td></tr>
-        <tr><td>Network drivers, TCP/IP, DNS</td><td class="n">0.37 MB</td><td class="n">9%</td><td>This project, in Lean</td></tr>
-        <tr><td>Start-up code and constants</td><td class="n">0.06 MB</td><td class="n">1.5%</td><td>Compiler and linker</td></tr>
-        <tr><td>C</td><td class="n">0.03 MB</td><td class="n">0.8%</td><td>This project</td></tr>
+        <tr><td>Builder, EVM engine, trie, TLS, relay client</td><td class="n">1.54 MB</td><td class="n">49%</td><td>This project, in Lean</td></tr>
+        <tr><td>Jaune, an EVM specification in Lean</td><td class="n">0.76 MB</td><td class="n">24%</td><td>A third party, forked here</td></tr>
+        <tr><td>Lean's standard library</td><td class="n">0.41 MB</td><td class="n">13%</td><td>The Lean project</td></tr>
+        <tr><td>Network drivers, TCP/IP, DNS</td><td class="n">0.37 MB</td><td class="n">12%</td><td>This project, in Lean</td></tr>
+        <tr><td>Start-up code and constants</td><td class="n">0.05 MB</td><td class="n">1.6%</td><td>Compiler and linker</td></tr>
+        <tr><td>C</td><td class="n">0.03 MB</td><td class="n">0.9%</td><td>This project</td></tr>
       </table>
     </div>
-    <p class="wide" style="margin-top:16px">Two caveats on that table. First, compiled Lean calls small
+    <p class="wide" style="margin-top:16px">Until 7 December the image was 4.2 MB. The megabyte it
+      lost was a part of Lean's standard library that only the compiler uses. It was linked in and
+      never read, and the build now leaves it out.</p>
+    <p class="wide">Two caveats on that table. First, compiled Lean calls small
       C helpers from Lean's own header for things like reference counting. We count them as Lean, but
       they make up about 70% of the machine code compiled from our Lean and Jaune's. Second, the firmware
-      is not in the 4.2 MB. It sits under the guest the whole time. The firmware we build for our own
+      is not in the 3.2 MB. It sits under the guest the whole time. The firmware we build for our own
       machine is another 4 MB, and Google's can't be inspected.</p>
     <p class="wide">For scale, the TDX image BuilderNet published for v1.6 in December 2025 is a 326 MB
-      disk image, about 78 times larger. That is not a like-for-like comparison. A disk image has empty
+      disk image, about 100 times larger. That is not a like-for-like comparison. A disk image has empty
       space in it, and theirs runs two full clients inside the TEE, which ours does not. What matters
       is how much code has to be correct for a transaction to stay private, and a file size only hints
       at that.</p>
@@ -161,9 +164,9 @@
     <h2>Bidding in nearly every slot since 26 November</h2>
     <p class="wide">The guest runs on a Google Cloud TDX machine (<code>c3-standard-4</code>,
       us-central1, about 23 cents an hour) and bids to Flashbots, Ultrasound, Aestus and Titan.</p>
-    <p class="wide">From 26 November 23:53 UTC to 1 December 04:47 UTC it sent a bid in 29,807 of
-      30,271 slots, which is 98.5%. Nearly all the slots it missed were ones where the proposer was
-      not registered with any of those four relays. It sent 667,543 blocks in that time. Our own reth
+    <p class="wide">From 26 November 23:53 UTC to 7 December 16:39 UTC it sent a bid in 75,691 of
+      77,033 slots, which is 98.3%. Nearly all the slots it missed were ones where the proposer was
+      not registered with any of those four relays. It sent 1,658,597 blocks in that time. Our own reth
       node checked each one afterwards and found all of them valid.</p>
 
     <h3 style="margin-top:26px">Six of its blocks are on mainnet</h3>
@@ -224,7 +227,7 @@
       <li><strong>Google's firmware.</strong> It is measured, and Google signs the measurement, but
         nobody outside Google can build it or read it. It shares the guest's address space the whole
         time. On your own hardware you can build the firmware from source.</li>
-      <li><strong>The 4.2 MB image.</strong> It builds to the same bytes from source, and its
+      <li><strong>The 3.2 MB image.</strong> It builds to the same bytes from source, and its
         measurement is in the attestation quote.</li>
       <li><strong>Four certificate authorities.</strong> Their roots are built into the image so it
         can check the relays' TLS certificates.</li>
@@ -258,7 +261,7 @@
       <li><strong>Nothing about the builder is proved.</strong> It is tested. The EVM engine passes
         Ethereum's execution test suites (4,723 files), the cryptography is checked against OpenSSL,
         and every block is checked against reth.</li>
-      <li><strong>A fifth of the image is third-party code we have not reviewed.</strong> Jaune still
+      <li><strong>A quarter of the image is third-party code we have not reviewed.</strong> Jaune still
         does the decoding of blocks and transactions, sender recovery and the precompiled
         contracts.</li>
       <li><strong>There is no memory protection inside the guest.</strong> Code pages are writable and
@@ -285,7 +288,7 @@
     <h2>From a bid on a relay back to the source code</h2>
     <ol class="plain">
       <li><strong>Find its bids.</strong> Flashbots, Ultrasound and Aestus publish the bids they
-        receive. Look for the builder key <code>0x96b099d9…928e3604</code>. The full key and a ready
+        receive. Look for the builder key <code>0xb65948f6…f335f987</code>, which it has used since 7 December (before that, <code>0x96b099d9…928e3604</code>). The full key and a ready
         link are in
         <a href="https://github.com/posix4e/cluck/blob/main/docs/live/builder.txt">builder.txt</a>.</li>
       <li><strong>Check that the key belongs to the guest.</strong> The
@@ -323,7 +326,7 @@ scripts/build-efi tdx      # .lake/build/efi/tdx/evm-os/BOOTX64.EFI</pre>
   </section>
 
   <footer>
-    <p>Updated 1 December 2026. The numbers on this page come from the
+    <p>Updated 7 December 2026. The numbers on this page come from the
       <a href="https://github.com/posix4e/cluck/blob/main/REPORT.md">full record</a>, which also says
       how each was measured. If the two disagree, the record is right. Source:
       <a href="https://github.com/posix4e/cluck">github.com/posix4e/cluck</a>.</p>

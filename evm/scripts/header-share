@@ -45,19 +45,24 @@ while IFS= read -r arg; do
     *.c.o.export) offered+=("$arg") ;;
   esac
 done < ".lake/build/bin/$name.rsp"
-# build-efi numbers its objects in the order it compiles them, and compiled Lean comes last.
+# build-efi numbers its objects in the order it compiles them. Compiled Lean comes last but for one:
+# the start it writes for Lean's library (the OS's scripts/runtime-start), which is taken as it was built.
 all="$(find "$real" -maxdepth 1 -name '*.o' | wc -l)"
-before=$(( all - ${#units[@]} ))
+before=$(( all - ${#units[@]} - 1 ))
 inputs=()
 for ((i = 0; i < before; i++)); do inputs+=("$real/$i.o"); done
 for ((j = 0; j < ${#units[@]}; j++)); do
   echo "$work/$(( before + j )).o ${units[$j]}"
   inputs+=("$work/$(( before + j )).o")
 done > "$work/units"
+inputs+=("$real/$(( all - 1 )).o")
+start=()
+while IFS= read -r arg; do start+=("$arg"); done < <(python3 "$os/scripts/runtime-start" "$work/start.c" "${units[@]}")
+[[ ${#start[@]} -gt 0 ]] || exit 1
 export work prefix
 xargs -P "$(nproc)" -L 1 bash -c 'mapfile -t flags < "$work/flags"; "$prefix/bin/clang" -c "${flags[@]}" "$1" -o "$0"' < "$work/units"
 "$prefix/bin/llvm-ar" rcs "$work/offered.a" "${offered[@]}"
-"$prefix/bin/ld.lld" -pie --no-dynamic-linker -z text -z defs --gc-sections -T "$os/boot/efi/link.ld" \
+"$prefix/bin/ld.lld" -pie --no-dynamic-linker -z text -z defs --gc-sections -T "$os/boot/efi/link.ld" "${start[@]}" \
   -Map="$work/image.map" -o "$work/image.elf" "${inputs[@]}" \
   --start-group "$work/offered.a" "$libs/libLean.a" "$libs/libInit.a" "$libs/libStd.a" --end-group
 objdump --dwarf=decodedline "$work/image.elf" > "$work/lines"

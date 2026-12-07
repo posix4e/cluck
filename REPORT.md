@@ -31,7 +31,7 @@ this period its nodes "are not running in TEEs", while its backrunning and routi
 compares against a design that was published, not one that is running. In such an image the kernel, and
 anything that runs with the kernel's privileges, can read the transactions.
 
-Our builder's guest is one EFI program of 4.2 MB. There is nothing else above the firmware: no kernel,
+Our builder's guest is one EFI program of 3.2 MB. There is nothing else above the firmware: no kernel,
 no C library, no OpenSSL, no shell, no file system, and one listening TCP port. The network card
 driver, Ethernet, IP, TCP, DNS, TLS 1.3, X.509, HTTP, the EVM, the Merkle-Patricia trie, BLS signing,
 SSZ and the builder itself are all Lean, in that one program.
@@ -39,7 +39,7 @@ SSZ and the builder itself are all Lean, in that one program.
 Lean is a memory-safe language. There is no pointer arithmetic, and an array index is either checked
 when it is used or proved in range at compile time. That holds as long as the compiler and the C under
 the program are correct. It is all "Lean" means here. It does not mean proved, and no proof covers the
-builder. The 0.8% of the image that is C parses no frame, no request and no certificate. (Compiled Lean
+builder. The 0.9% of the image that is C parses no frame, no request and no certificate. (Compiled Lean
 also has small functions from Lean's own C header inlined into it, which count references and reach
 into objects. We count them as Lean, although by instruction count they are most of the compiled code.
 The figure is under "What is inside".)
@@ -75,7 +75,7 @@ Four things it is not:
   chooses what the builder sees of it. Private flow has to be sealed to the guest. That is shown here
   only for single transactions that this project sent to itself. Sealing hides a transaction's bytes
   from the feeder but not what the transaction does, which is the limit on the claim stated above. The
-  relays are sent every block whole, as any builder's relays are. So 4.2 MB is the size of a builder
+  relays are sent every block whole, as any builder's relays are. So 3.2 MB is the size of a builder
   that does not yet do a winning builder's work.
 - **It is neither old nor reviewed.** The repository's first commit is from 2026-11-16. The network
   stack, TLS and signing in it were written in the days since, and nobody outside the project has read
@@ -106,16 +106,24 @@ This is the image as it runs on Google Cloud, counted from the linker's map and 
 
 | Part | Bytes | Share | Who wrote it |
 |---|---:|---:|---|
-| The builder: engine, trie, TLS, bids, relays | 1,541,929 | 37.8% | this project, in Lean |
-| Lean's standard library | 1,322,746 | 32.4% | the Lean project |
-| What remains of Jaune, an executable specification of the EVM in Lean | 757,633 | 18.6% | a third party ([skbaek/jaune][jaune]), in a fork with changes made here |
-| The OS: network card drivers, Ethernet up to TCP, DNS | 365,488 | 9.0% | this project, in Lean |
-| Start-up code and constants of compiled modules, relocations, and 1,093 bytes of two libraries (batteries, mathlib) | 62,329 | 1.5% | the compiler, the linker, those libraries |
-| C | 31,616 | 0.8% | 2,875 lines generated at build time from programs kept as data in Lean (`Mini/`), 1,483 written by hand |
-| Counted | 4,081,741 | | shares are of this; the file is 4,160,512 bytes, and the rest is headers, the linker's own tables and padding |
+| The builder: engine, trie, TLS, bids, relays | 1,544,320 | 48.9% | this project, in Lean |
+| What remains of Jaune, an executable specification of the EVM in Lean | 757,633 | 24.0% | a third party ([skbaek/jaune][jaune]), in a fork with changes made here |
+| Lean's standard library | 411,009 | 13.0% | the Lean project |
+| The OS: network card drivers, Ethernet up to TCP, DNS | 365,488 | 11.6% | this project, in Lean |
+| Start-up code and constants of compiled modules, relocations, and 1,093 bytes of two libraries (batteries, mathlib) | 49,364 | 1.6% | the compiler, the linker, those libraries |
+| C | 29,389 | 0.9% | 2,790 lines generated at build time from programs kept as data in Lean (`Mini/`), 1,483 written by hand |
+| Counted | 3,157,203 | | shares are of this; the file is 3,197,440 bytes, and the rest is headers, the linker's own tables and padding |
 
-About 15,000 lines of the Lean in it were written here (67 modules, 15,761 lines with their comments):
+About 16,000 lines of the Lean in it were written here (67 modules, 15,808 lines with their comments):
 the OS's network stack and drivers, the builder, the execution engine, TLS and its cryptography.
+
+This image has run since 16:44 UTC on 2026-12-07. The one before it ran from 23:53 UTC on 2026-11-26,
+and this report calls it the image of 26 November. That one was 4.2 MB (4,160,512 bytes). The megabyte
+between them was Lean's standard library: the part of it that only the compiler uses was linked in and
+set up at every start, and never read. It is now left out (`scripts/runtime-start`). The new image also
+has the two rules for sealed transactions given under "What a relying party trusts", and its guest
+drives the network card from one loop shared with the OS. **Every measurement in this report is of the
+image of 26 November or an earlier one, except where it names the image of 7 December.**
 
 The C is the allocator and reference counting that compiled Lean relies on, the entry from firmware,
 the primitives the drivers call to reach a device's registers and memory, the TDX calls for a report
@@ -136,15 +144,15 @@ What that count leaves out, or makes look better than it is:
 - **We did not measure a Linux image for comparison.** We looked up one published size. The image of
   [BuilderNet v1.6][bn16] (December 2025, the last release with public notes) for TDX on Azure is a
   disk image of 326,107,648 bytes. Its notes say it holds rbuilder, Reth, Lighthouse, FlowProxy,
-  HAProxy, a proxy for attestation, an operator API and acme.sh on a Yocto Linux. That is 78 times the
-  4.2 MB here, but the two are not the same kind of thing. We did not download the file or look inside
+  HAProxy, a proxy for attestation, an operator API and acme.sh on a Yocto Linux. That is 102 times the
+  3.2 MB here, but the two are not the same kind of thing. We did not download the file or look inside
   it. A disk image has room in it that is not code. Theirs holds two clients that follow the chain
   inside the TEE, where this builder is shown proofs against a header it is given (see what the feeder
   can still do, below). And a Linux guest all but leaves the firmware behind once its kernel has
   started, where this program never does (next section). "Far less" is a claim about how much has to be
   correct for a transaction to stay unread: a kernel and everything that runs with its privileges,
   against one program. A ratio of two file sizes does not measure that.
-- **Jaune is someone else's code, a fifth of the image, and still does part of the work.** We wrote the
+- **Jaune is someone else's code, a quarter of the image, and still does part of the work.** We wrote the
   interpreter that runs transactions, and tests hold it to Jaune. Jaune's own interpreter was removed
   from the image on 2026-11-25. (The image was 4.9 MB with it, and a request could ask for a block
   built by it. Such a request is now refused.) Jaune still does these: decoding blocks, headers and
@@ -159,16 +167,16 @@ What that count leaves out, or makes look better than it is:
 - **"C" here means compiled from a C source file.** Compiled Lean is C that the Lean compiler
   generated, built against Lean's own header. The small functions from that header that end up inlined
   in it (counting references, reading a field) are counted as Lean. **They are most of it.** Of the
-  2,668,924 bytes of code compiled here from Lean (this project's and Jaune's, 95 modules), 1,899,398,
-  or 71%, are instructions whose source line is in that header. Another 307,153 (12%) have a line in
-  the C the compiler generated for the module, and 462,373 (17%) have no line. Half of the header's
+  2,671,210 bytes of code compiled here from Lean (this project's and Jaune's, 95 modules), 1,900,944,
+  or 71%, are instructions whose source line is in that header. Another 307,445 (12%) have a line in
+  the C the compiler generated for the module, and 462,821 (17%) have no line. Half of the header's
   share is reference counting. So the rows above for this project's Lean and for Jaune say whose
   program the bytes implement, not who wrote the instructions. Seven in ten of the instructions come
   from 3,590 lines of C by Lean's authors, which we trust the way we trust the compiler and which
   nobody here has reviewed.
 
   The count is made by `evm/scripts/header-share`, which compiles the same C again with line numbers
-  in it. That changed the size of 8 of 3,537 functions, by 14 bytes between them. It counts code by
+  in it. That changed the size of 8 of 3,539 functions, by 14 bytes between them. It counts code by
   the file it was compiled from, where the table above counts code and data by name and sets the
   modules' start-up code apart, so its total is not the sum of three rows there. Lean's standard
   library comes compiled and was not looked into.
@@ -200,8 +208,8 @@ What that count leaves out, or makes look better than it is:
   the builder's Lean and runs its own tests (the engine's parts against Jaune's, blocks checked and
   built on the fixtures, the pairings, TLS). Ethereum's suites, the image in a TDX VM and the runs of
   slots are run by hand on our own machine. The suites were not run again for every image. They were
-  run for the image that is running now, on the source it was built from (2026-11-27: all 4,723 files
-  pass). The TLS and the cryptography under it were written here and have not been read by anyone who
+  run for the image of 26 November, on the source it was built from (2026-11-27: all 4,723 files
+  pass), and not again for the image of 7 December. The TLS and the cryptography under it were written here and have not been read by anyone who
   writes such code professionally.
 
 ## What a relying party trusts
@@ -266,10 +274,10 @@ It takes the header itself on the feeder's word: the guest does not know what th
     one changed. The relay's figures say how each fared. A few such blocks over a few slots can show
     which contract the transaction touched and which way and how far it moved a price, which is most
     of what a trade is hidden for. No ordering rule fixes this (the [long threat model][long] has the ones we
-    thought through). None of this probing has been tried here. (In the source, since this was written,
-    a sealed transaction is tried before anything the feeder proposed and is left out if it would fail.
-    The image that runs does neither; `TODO.md` has it. The feeder still chooses what runs after, and
-    what went into the blocks before.)
+    thought through). None of this probing has been tried here. (Since this was written, a sealed
+    transaction is tried before anything the feeder proposed and is left out if it would fail. The
+    image of 7 December does both, and no sealed transaction has been put to it yet; `TODO.md` has it.
+    The feeder still chooses what runs after, and what went into the blocks before.)
   - What sealing still keeps from such a feeder: the bytes and the signature, until the block is on
     chain. It also keeps the sender, unless the feeder is asked for the proofs, because the sender's
     account is then one of those it is asked to prove. And the transaction can't be changed, or built
@@ -373,11 +381,12 @@ adversary. They were built on our own machine, where host and feeder are the sam
 images of 2026-11-21 and 22.
 
 **A fourth, paid for, from Google Cloud.** Block 26513991 was built in the TDX VM on Google Cloud by
-the image now running, and proposed: slot 15754002, 13:20:47 UTC on 2026-11-28, hash
+the image of 26 November, and proposed: slot 15754002, 13:20:47 UTC on 2026-11-28, hash
 `0x584d6d7822c32cdd7fa383f254038426fcc3c643565ec28edee3d3a8269ed0b2`, extra data `cluck`. It holds
 107 transactions and used 45.7 million gas. Flashbots' relay and Titan's list it as delivered under
-the builder key `0x96b099d9…928e3604`, the key in the table under "Check it yourself" and the one
-named in the running guest's quote.
+the builder key `0x96b099d9…928e3604`, which is in the table under "Check it yourself". Its quote was
+published in `docs/live` while that guest ran, and is in this repository's history from before
+2026-12-07.
 
 It was taken because it was paid for, like the three before it. The owner told the feeder to add
 0.01 ETH to the bids for five slots (the button the [long threat model][long] describes), and the first of the
@@ -435,9 +444,14 @@ That is two slots, five days apart, out of about 65,400 this image had bid in by
 
 ## Numbers
 
-**What runs now, and the whole record.** The image described above has bid since 23:53 UTC on
-2026-11-26, and since 02:14 on the 27th its rounds continue into the slot. Its numbers, including a
-full day of them, are in the list after this paragraph.
+**What runs now, and the whole record.** The image of 7 December has bid since 16:48 UTC that day.
+In its first 43 slots a bid was sent in 42 (in one no relay held a registration from the proposer),
+883 blocks were sent, every one was judged valid afterwards, and the relays answered 200 or 202 to
+2,538 of 2,540 posts. That is all there is of it yet.
+
+The image of 26 November bid from 23:53 UTC on 2026-11-26 to 16:39 on 12-07, and since 02:14 on the
+27th its rounds continued into the slot. Its numbers, including a full day of them, are in the list
+after this paragraph.
 
 For all the images together, from 18:30 UTC on 2026-11-24 to 23:48 on the 26th:
 
@@ -455,10 +469,18 @@ For all the images together, from 18:30 UTC on 2026-11-24 to 23:48 on the 26th:
 The last section of this report goes through that record image by image. Its numbers are from images
 that no longer run.
 
-**The image that is running**, on Google Cloud (`c3-standard-4` with TDX, us-central1, about 23 cents
+**The image of 26 November**, on Google Cloud (`c3-standard-4` with TDX, us-central1, about 23 cents
 an hour), fed over the internet from a node 12 ms away, bidding at four relays with nothing paid for a
 win:
 
+- **All of it**, from 23:53 UTC on 2026-11-26 to 16:39 on 12-07 (`evm/builder/tools/day.py` over the
+  264 records). 77,033 slots went by and a bid was sent in 75,691, or 98.3%. In 1,215 no relay held a
+  registration from the proposer. 110 have no record: the feed was stopped or being moved. In 16 a
+  block was built and nothing sent, and in one nothing was built. 1,658,597 blocks were sent, and every
+  one was judged valid afterwards. The relays gave 4,568,539 answers: 4,106,072 were 200, 460,988 were
+  202, 1,168 were refusals with 400 (979 of them after the slot had begun), 262 were 429, and 49 were
+  500 or more. Another 422 posts had no answer. Proposers took three of its blocks (under "What it
+  does").
 - **All of it up to 04:54 UTC on 2026-12-01**, from 23:53 UTC on 2026-11-26 (`evm/builder/tools/day.py`
   over the 103 records). 30,304 slots went by and a bid was sent in 29,839, or 98.5%. In 461 no relay
   held a registration from the proposer, and four were built for with nothing sent. 668,411 blocks were
@@ -553,7 +575,7 @@ theirs at the median, and 4.5% to 31% summed. Here are nine of them, the largest
   0.00549, and the proposer took the other block, through a relay this builder does not post to. With
   0.005 ETH added, ours would have been above the taken block in 66% of the slots, and with 0.01 ETH
   in 82%. That is calculated. No bid was made with anything added.
-- From Google Cloud on the image that is running now (its first hour, from 23:53 UTC on 2026-11-26;
+- From Google Cloud on the image of 26 November (its first hour, from 23:53 UTC on 2026-11-26;
   255 slots a relay listed): ours was 41% of theirs at the median and 30% summed, 90% at best and
   never more. The taken blocks of that hour paid 0.004 ETH at the median, which is little. One hour
   does not show that three rounds a second earn more than one did.
@@ -630,7 +652,7 @@ slot's start, which the previous part shows is a second before the taken bids we
 public in that second is not in it. With that caveat: of what the taken blocks paid, little was in this
 one node's mempool for a builder of this kind to take, sooner or later.
 
-**How fast the parts are**, on the image that is running now.
+**How fast the parts are**, on the image of 26 November.
 
 - By the guest's own count, on the machine it was developed on, a block that continues from the one
   before takes it 34 ms and one built from scratch 84 ms. (These are the same 74 requests. The images
@@ -884,8 +906,8 @@ names, may not have all of them.
 
 ## The record, image by image
 
-This is what the images before the current one did, kept as the record of how the builder got to where
-it is. Nothing here is about the image that is running unless it says so. The items are in the order
+This is what the images before that of 26 November did, kept as the record of how the builder got to
+where it is. Nothing here is about that image or the one running unless it says so. The items are in the order
 they were written, which is not strictly the order of time. They do not add up to the whole record
 given under the numbers: the hours from 15:07 to 17:05 UTC on the 25th and from 15:03 to 15:19 on the
 26th, about 560 slots, are in those totals and have no item here.
@@ -894,7 +916,7 @@ given under the numbers: the hours from 15:07 to 17:05 UTC on the 25th and from 
 away, bidding at four relays with nothing paid for a win:
 
 - It has bid since 2026-11-24 18:30 UTC, except from 06:40 to 15:03 on the 26th and for the minutes of
-  each change of image. Up to the image that is running, that was two and a quarter days, which is not
+  each change of image. Up to the image of 26 November, that was two and a quarter days, which is not
   a long record. **Every number in this list is from an image that no longer runs, except where a line
   says "since".**
 - **Everything up to 15:04 UTC on the 25th.**
@@ -1012,7 +1034,7 @@ away, bidding at four relays with nothing paid for a win:
   slots built for with nothing sent were the three that the feed began an hourly run in. The rule
   chooses by what a transaction costs to prove and not by who sent it, as does the feeder's rule of
   leaving out transactions that are slow to run (under "What is not done").
-- **A bug in the engine, found on the 26th, was in every image before the one that is running now.**
+- **A bug in the engine, found on the 26th, was in every image before that of 23:53 on the 26th.**
   When a transaction is left out of a block because the proofs do not reach a storage slot it reads,
   the engine could keep that slot as an empty one. A later transaction in the same block that read it
   would then be run on a value the state does not have. The result would be an invalid block, with a
@@ -1076,7 +1098,7 @@ away, bidding at four relays with nothing paid for a win:
   - What was left had another cause. A round built its block from scratch, so a round with less time
     left than the previous round had used could not do as well. On the image of 19:15 on the 26th, 38
     of 1,368 slots at the relays had an empty last round.
-  - The image that is running now continues from the block before (under "What it does"). In 1,000
+  - The image of 26 November continues from the block before (under "What it does"). In 1,000
     slots on our own machine three had such a last round, one of them its only round. Those are the
     cases described under the numbers.
 - **A full mempool, and one slow transaction: what happened.**
@@ -1139,8 +1161,8 @@ the same except for the list of relays and their certificate roots.
     was missing after 4.8 s of gathering and 0.3 s were left to fix it, and once the node had the new
     head nine seconds into its slot.
   - How many transactions the guest's limit left out is not counted. The guest does not say.
-- The runs since: 1,000 slots on the image of 23:53 on the 26th, which is under the numbers with the
-  image that is running, and 1,000 on the image of 19:15 before it. For that one this report gives only
+- The runs since: 1,000 slots on the image of 23:53 on the 26th, which is under the numbers with
+  that image, and 1,000 on the image of 19:15 before it. For that one this report gives only
   that it had 14 rounds a slot (TODO.md has the rest).
 - What "1,000 slots" means in the runs before the one on the image of 17:12: slots the builder was
   asked to build for. The feeder asked once for each new block of the chain, for the slot after it. In

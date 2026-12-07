@@ -2476,7 +2476,8 @@ by the guest itself.
     - The swap: the feed was stopped at 16:40:03 and started at 16:48:06 UTC. `scripts/gce-check`
       on the new quote: all five hold. The first 13 slots: a bid in 12 (one proposer was not
       registered), 202 blocks sent, each valid, 568 of 569 answers from relays 200 or 202.
-    - Not run: a sealed transaction through this image, anywhere.
+    - Not run before the swap: a sealed transaction through this image. Run after it, on the
+      image's twin on this machine (under the two rules, below); not on Compute Engine.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's
     `default` network has Google's own rules for ICMP and TCP 22 and 3389 from anywhere, and
     one of this project's for 8080; the running guest answered pings and refused those ports to
@@ -3255,15 +3256,46 @@ times, and the block from the relay. Six stages:
   - Run, as processes: `build-test` (934 checks; with the first rule taken out 11 of them fail, with the
     second 4), `bls-test`, `evm-test`, `fast-word-test`, `fast-op-test`, `trie-test`, `stateless-test`,
     `bn254-test`.
-  - Not run: `builder/shadow --sealed` or `--proofs` on an image with the rules, in a trust domain. The
-    image on Compute Engine has both rules since 16:44 UTC on 2026-12-07 (under "On Google Cloud's
-    trust domains"); no sealed transaction has been put to it.
+  - In a trust domain, 2026-12-07: `builder/shadow --sealed` and `--proofs` on the stand-in's twin
+    of the image built from d2c8e46 (`fff4922e…`), in TDX on this machine against the stand-in
+    relay, a guest started for each run (`/data/eth/shadow/sealed-7f72`). `builder/shadow` now
+    writes down where in the block the sealed transaction was (`sealed_at`, 0 for first).
+    - `--sealed`, 20 slots (26579714 to 26579733): 18 blocks reached the stand-in, each judged
+      valid by the node and signed, each with the sealed transaction first in it. In two slots
+      the guest sent nothing, because the block paid the proposer nothing: the head had come 8.4
+      and 7.6 s into its slot and a millisecond was left for transactions. A run of 20 slots
+      before it (26579692 to 26579711), made before the place was written down: 20 blocks, each
+      valid, signed and with the transaction in it.
+    - `--proofs`, 20 slots (26579734 to 26579753): 19 blocks reached the stand-in, each valid and
+      signed. The sealed transaction was in 15, first in each. The four without it, 26579749 to
+      26579752: the guest could not take block 26579748 (the witness for it fell short, status
+      06), so the transaction handed in next, with proofs at that block, was refused, and there
+      was none to build in until the next was handed in. That one had proofs at the block before
+      the newest, was kept, and was first in 26579753. Six were sealed and handed in, five kept.
+    - `--sealed` with rounds all through the slot, as the feed on Compute Engine asks for them
+      (`--continues --rebid --ready -0.9 --finishing 0.15 --relay-wait 1500`), 20 slots (26579755
+      to 26579774): 247 rounds, 13 a slot. 232 blocks reached the stand-in, each valid and signed,
+      each with the sealed transaction first in it. The guest kept back 15: 14 paid no more than
+      one already sent for the slot, one paid nothing.
+    - Looked for in every request and answer, in every frame of the guest's network (30, 19, 200
+      and 68 MB) and on its console: each transaction and the two numbers of its signature, and
+      with proofs also the wallet's address and what the transaction touches. None was found. The
+      sender's address, which the host is told when there are no proofs, was found in frames;
+      with proofs it was not, and the contract's address, which is public, was found 7,463 times.
+    - The transactions were signed with the test wallet's key and went to the stand-in on this
+      machine. None was broadcast.
+  - Not run: a sealed transaction that would fail, in a trust domain (that it is left out is in
+    `build-test` only; these runs seal transactions that succeed). A sealed transaction through
+    the guest on Compute Engine, which has both rules since 16:44 UTC on 2026-12-07 (under "On
+    Google Cloud's trust domains"): its block would go to the relays.
   - What it does not do: stop whoever asks for blocks from working out what a sealed transaction did,
     from what it has run after it and what the relays list, and acting on that in a later block. That
     is trusted of the operator, as it is of any builder's. The paragraph above stands.
-- [ ] Run `builder/shadow --sealed` and `--proofs` on the images with both rules, in a trust domain.
-  The images are built and one is on Compute Engine since 2026-12-07, and `REPORT.md` and the site
-  say so. Neither run has been made on them.
+- [x] Run `builder/shadow --sealed` and `--proofs` on the images with both rules, in a trust domain:
+  done on 2026-12-07 on this machine, as said above. One of the images is on Compute Engine since
+  that day, and `REPORT.md` and the site say so.
+- [ ] A sealed transaction that would fail, handed to an image in a trust domain: that it is left out
+  and pays nothing there too. `builder/shadow` has no way to seal one yet.
 
 - [x] **Building all through the slot**, 2026-11-22, in shadow against the stand-in. Until now a slot
   got one block, built when the parent arrived: the moment the pool has just been emptied, nine

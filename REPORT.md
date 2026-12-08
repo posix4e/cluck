@@ -448,9 +448,13 @@ That is two slots, five days apart, out of about 65,400 this image had bid in by
 ## Numbers
 
 **What runs now, and the whole record.** The image of 7 December has bid since 16:48 UTC that day.
-In its first 43 slots a bid was sent in 42 (in one no relay held a registration from the proposer),
-883 blocks were sent, every one was judged valid afterwards, and the relays answered 200 or 202 to
-2,538 of 2,540 posts. That is all there is of it yet.
+Its first day, to 16:46 UTC on the 8th (`evm/builder/tools/day.py` over the 24 records): 7,191 slots
+went by and a bid was sent in 7,100, or 98.7%. In 89 no relay held a registration from the proposer,
+one was built for with nothing sent, and one has no record. 162,093 blocks were sent, and every one
+was judged valid afterwards. The relays gave 448,448 answers: 400,217 were 200, 48,100 were 202, 102
+were refusals with 400 (83 of them after the slot had begun), 24 were 429, and five were 500 or more.
+Another 26 posts had no answer. It did 25 rounds a slot at the median. No proposer took a block of it
+in that day.
 
 The image of 26 November bid from 23:53 UTC on 2026-11-26 to 16:39 on 12-07, and since 02:14 on the
 27th its rounds continued into the slot. Its numbers, including a full day of them, are in the list

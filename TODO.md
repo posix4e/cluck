@@ -2420,8 +2420,8 @@ by the guest itself.
     transactions go in, which this builder has not made so far), or fees to an account of the
     guest's own and a last transaction signed in the guest that pays the proposer (new code
     inside, and that transaction's gas comes out of every bid).
-  - Spent so far on Compute Engine for this: about eighty-seven dollars by 2026-12-07 17:00 UTC, about
-    thirty-nine of it in December (of
+  - Spent so far on Compute Engine for this: about ninety-three dollars by 2026-12-08 17:00 UTC, about
+    forty-five of it in December (of
     the 500 a month agreed; reckoned from hours run, not read off a bill); the builder's machine
     is 23 cents an hour, about 170 dollars a month, and the door's about ten a month. A subnet (`silo-10-0-2`), a
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network
@@ -2476,6 +2476,11 @@ by the guest itself.
     - The swap: the feed was stopped at 16:40:03 and started at 16:48:06 UTC. `scripts/gce-check`
       on the new quote: all five hold. The first 13 slots: a bid in 12 (one proposer was not
       registered), 202 blocks sent, each valid, 568 of 569 answers from relays 200 or 202.
+    - Its first day, 16:48 UTC on the 7th to 16:46 on the 8th (24 records): a bid in 7,100 of
+      7,191 slots (98.7%; in 89 no relay held a registration, one built for with nothing sent,
+      one with no record), 162,093 blocks sent, each judged valid, 25 rounds a slot at the
+      median, 157 of 448,474 posts to relays not answered 200 or 202 (102 of 400, 83 of those
+      after the slot began; 24 of 429; five of 500 or more; 26 with no answer). No block taken.
     - Not run before the swap: a sealed transaction through this image. Run after it, on the
       image's twin on this machine (under the two rules, below); not on Compute Engine.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's

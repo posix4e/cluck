@@ -159,6 +159,17 @@ shadow.resting.clear()
 shadow.heard(2, 400, 1000.0)
 shadow.heard(3, "no answer", 1000.0)
 check("a refusal or no answer is not that: the relay is posted to as before", shadow.rested(four, 1001.0) == four)
+its_own = '{"code":400,"message":"Post \\"http://validation:8080/sim\\": dial tcp 10.104.57.248:8080: connect: connection refused"}\n'
+shadow.heard(2, 400, 1000.0, '{"code":400,"message":"submission for past slot"}')
+shadow.heard(2, 400, 1000.0, "block validation: submission for wrong slot. expected: 15831246, got: 15831245")
+shadow.heard(2, 400, 1000.0, '{"code":400,"message":"simulation failed: could not find parent block: parent block not found"}')
+check("  nor a refusal of whatever wording", shadow.rested(four, 1001.0) == four
+      and not any(shadow.own_failure(400, t) for t in ("", "late sim, already on next slot", '{"code":400,"message":"payload attributes not (yet) known"}')))
+shadow.heard(0, 400, 1000.0, its_own)
+check("a 400 that tells of a request of the relay's own that failed is: ten minutes, as for 503",
+      shadow.own_failure(400, its_own) and shadow.rested(four, 1599.0) == four[1:] and shadow.rested(four, 1600.0) == four)
+check("  and only with a status of 400", not shadow.own_failure(200, its_own) and not shadow.own_failure(429, its_own) and not shadow.own_failure("no answer", its_own))
+shadow.resting.clear()
 
 # What a guest that keeps what it is given is given (`new_to`, `taken`; the guest's side is `Build.Kept`
 # in Evm/Build.lean, and build-test has it).

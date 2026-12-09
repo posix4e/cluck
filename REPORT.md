@@ -365,7 +365,8 @@ The [long threat model][long] has the rest.
   precompiled contracts, which the guest runs too slowly.
 - It holds back a transaction that touches very many accounts or storage slots until a round has time
   for its proofs.
-- A relay that answers 500 or more is left alone for ten minutes or longer.
+- A relay that answers 500 or more is left alone for ten minutes or longer. So is one whose answer of 400
+  tells of a request of its own that failed.
 - A relay that answers 429 is posted to no more often than every 1.3 s.
 - A relay that refuses a block for an address on its blacklist, or because the slot's proposer has not
   named this builder, is sent nothing more on that head. The blocks still go to the other relays.

@@ -2490,6 +2490,19 @@ by the guest itself.
       (15832969, 15832982, 15832993) were while Flashbots was left alone for 44 slots after
       answering 520, and nothing went to the other three relays in them; the fourth was the
       first slot of a record.
+    - **The feed stopped itself at 17:45:36 UTC on 2026-12-09, and no bid has gone out since.**
+      Flashbots' relay answered eleven posts of five seconds in slot 15834522 with status 400
+      and the text of a request of its own that failed (`Post "http://validation:8080/sim":
+      dial tcp 10.104.57.248:8080: connect: connection refused`). Our node judged each of
+      those blocks valid, the other three relays took them, and Flashbots took every block
+      of the four slots after. The feed counts a 400 a refusal and stops above one answer in
+      twenty: 12 of 231 here (the eleven and one 429), in the first five slots of a record.
+      The note it left is `STOPPED` in the feed's directory; starting again is for the owner
+      (remove the note, start the service). Branch `relay-own-fault` has a change that leaves
+      such a relay alone for ten minutes, as for 500 or more, and does not count the answer a
+      refusal (`builder/shadow`, `builder/feed`; `scripts/round-check`, 90 cases; the feed's
+      judgement over the record that stopped it: the old stops, the new does not). Not
+      merged and not on the feeding machine: that waits for the owner's word too.
     - Not run before the swap: a sealed transaction through this image. Run after it, on the
       image's twin on this machine (under the two rules, below); not on Compute Engine.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's

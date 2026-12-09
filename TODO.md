@@ -2420,8 +2420,8 @@ by the guest itself.
     transactions go in, which this builder has not made so far), or fees to an account of the
     guest's own and a last transaction signed in the guest that pays the proposer (new code
     inside, and that transaction's gas comes out of every bid).
-  - Spent so far on Compute Engine for this: about ninety-three dollars by 2026-12-08 17:00 UTC, about
-    forty-five of it in December (of
+  - Spent so far on Compute Engine for this: about ninety-nine dollars by 2026-12-09 17:00 UTC, about
+    fifty-one of it in December (of
     the 500 a month agreed; reckoned from hours run, not read off a bill); the builder's machine
     is 23 cents an hour, about 170 dollars a month, and the door's about ten a month. A subnet (`silo-10-0-2`), a
     firewall rule for this machine's address alone (`silo-test-from-home`), a second network
@@ -2481,6 +2481,15 @@ by the guest itself.
       one with no record), 162,093 blocks sent, each judged valid, 25 rounds a slot at the
       median, 157 of 448,474 posts to relays not answered 200 or 202 (102 of 400, 83 of those
       after the slot began; 24 of 429; five of 500 or more; 26 with no answer). No block taken.
+    - Its second day, 16:46 UTC on the 8th to 16:44 on the 9th (24 records): a bid in 7,093 of
+      7,193 slots (98.6%; in 96 no relay held a registration, four built for with nothing sent),
+      149,787 blocks sent, each judged valid, 23 rounds a slot at the median, 206 of 416,322
+      posts to relays not answered 200 or 202 (124 of 400, 56 of those after the slot began; 24
+      of 429; five of 500 or more; 53 with no answer, eight of them one relay refusing the
+      connection for five seconds). No block taken. Three of the four slots with nothing sent
+      (15832969, 15832982, 15832993) were while Flashbots was left alone for 44 slots after
+      answering 520, and nothing went to the other three relays in them; the fourth was the
+      first slot of a record.
     - Not run before the swap: a sealed transaction through this image. Run after it, on the
       image's twin on this machine (under the two rules, below); not on Compute Engine.
   - **The firewall let more in than was meant, until 2026-11-25 18:30 UTC.** The project's
